@@ -23,6 +23,9 @@
             pkg-config
             mariadb-connector-c
             stdenv.cc
+
+            # database stuff
+            mariadb
           ];
 
           env = lib.optionalAttrs pkgs.stdenv.isLinux {
@@ -33,8 +36,50 @@
 
           shellHook = ''
             unset PYTHONPATH
+
             uv sync
             . .venv/bin/activate
+
+            export MYSQL_HOME="$PWD/.dev/mariadb"
+            export MYSQL_DATADIR="$MYSQL_HOME/data"
+            export MYSQL_SOCKET="$MYSQL_HOME/mysql.sock"
+            export MYSQL_PORT=3307
+
+            mkdir -p "$MYSQL_HOME"
+
+            if [ ! -d "$MYSQL_DATADIR" ]; then
+              echo "Installing development MariaDB database..."
+              mariadb-install-db \
+                --datadir="$MYSQL_DATADIR" \
+                --auth-root-authentication-method=normal
+            fi
+
+            if ! mariadb-admin --socket="$MYSQL_SOCKET" ping >/dev/null 2>&1; then
+              echo "Starting development MariaDB database..."
+
+              mariadbd \
+                --datadir="$MYSQL_DATADIR" \
+                --socket="$MYSQL_SOCKET" \
+                --port="$MYSQL_PORT" \
+                --bind-address=127.0.0.1 \
+                --pid-file="$MYSQL_HOME/mysql.pid" \
+                --log-error="$MYSQL_HOME/mysql.log" \
+                --user="$(id -un)" &
+
+              for i in $(seq 1 30); do
+                if mariadb-admin --socket="$MYSQL_SOCKET" ping >/dev/null 2>&1; then
+                  break
+                fi
+                sleep 1
+              done
+
+              if ! mariadb-admin --socket="$MYSQL_SOCKET" ping >/dev/null 2>&1; then
+                echo "Development MariaDB server failed to start after 30 attempts. Check $MYSQL_HOME/mysql.log for more details."
+                return 1
+              fi
+            fi
+
+            echo "Development MariaDB server running on port $MYSQL_PORT."
           '';
         };
       }
