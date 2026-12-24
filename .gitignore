@@ -8,6 +8,9 @@ target
 # Cargo mutation testing data
 **/mutants.out*/
 
+# Secrets
+.env
+
 # Nix build outputs
 result
 result-*
