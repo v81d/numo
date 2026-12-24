@@ -68,3 +68,11 @@ uv run manage.py migrate
 
 > [!CAUTION]
 > Do NOT use this setup in production. It is insecure and will leave your database vulnerable to attacks. It should ONLY be used for LOCAL development.
+
+### Stopping the Database
+
+Whenever you are finished, run this command to stop the database:
+
+```bash
+mariadb-admin --socket="$MYSQL_SOCKET" -u root shutdown
+```
