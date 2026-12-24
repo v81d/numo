@@ -1,0 +1,16 @@
+# Compiled files and executables
+debug
+target
+
+# rustfmt backup files
+**/*.rs.bk
+
+# Cargo mutation testing data
+**/mutants.out*/
+
+# Nix build outputs
+result
+result-*
+
+# direnv output
+.direnv

@@ -1,0 +1,8 @@
+[package]
+name = "numo"
+version = "0.1.0"
+edition = "2021"
+authors = ["v81d"]
+
+[dependencies]
+serenity = "0.12.5"
