@@ -11,4 +11,6 @@ dependencies = [
     "djangorestframework-stubs>=3.18.2",
     "dotenv>=0.9.9",
     "mysqlclient>=2.3.2",
+    "pillow>=13.0.0",
+    "typst>=0.15.2",
 ]
