@@ -13,5 +13,5 @@ uv run scripts/generate_api_secret.py
 Copy the output and add it to `.env` on a new line:
 
 ```
-BOT_API_TOKEN="paste-your-generated-secret-here"
+BOT_API_TOKEN=paste-your-generated-secret-here
 ```

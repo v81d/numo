@@ -6,7 +6,7 @@ from puzzles.models import AnswerOption, Problem, Skill
 class SkillSerializer(serializers.ModelSerializer):
     class Meta:  # pyright: ignore[reportIncompatibleVariableOverride]
         model = Skill
-        fields = ["id", "title"]
+        fields = "__all__"
 
 
 class AnswerOptionSerializer(serializers.ModelSerializer):

@@ -3,13 +3,13 @@ from django.db import models
 
 
 class Skill(models.Model):
-    title = models.CharField(
+    name = models.CharField(
         max_length=100,
         help_text="Enter the name of the skill.",
     )
 
     def __str__(self):
-        return self.title
+        return self.name
 
 
 class Problem(models.Model):
