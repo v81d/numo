@@ -21,7 +21,7 @@ class Problem(models.Model):
         DECIMAL = "decimal_answer", "Decimal"
         FRACTION = "fraction_answer", "Fraction"
         EXPRESSION = "expression_answer", "Expression"
-        MULTIPLE_CHOICE = "multiple_choice_answer", "Multiple choice"
+        MULTIPLE_CHOICE = "multiple_choice_answer", "Multiple-choice"
 
     active = models.BooleanField(
         default=False,
