@@ -7,7 +7,7 @@ The numo backend uses Django REST Framework to host the API service that allows 
 For security purposes, authenticate the bot using a secret key to ensure that no outside attackers can interfere with your API. To do so, first generate a random secret:
 
 ```bash
-openssl rand -hex 32
+uv run scripts/generate_api_secret.py
 ```
 
 Copy the output and add it to `.env` on a new line:
