@@ -11,7 +11,7 @@ from .models import Problem
 PROBLEM_TEMPLATE_PATH = Path(__file__).parent / "templates" / "problem.typ"
 
 
-def render_typst(heading: str, content: str) -> bytes:
+def render_typst(content: str, heading: str | None = None) -> bytes:
     with tempfile.TemporaryDirectory() as temp_dir:
         output_path = Path(temp_dir) / "render.png"
 
@@ -21,7 +21,7 @@ def render_typst(heading: str, content: str) -> bytes:
             format="png",
             ppi=144,
             sys_inputs={
-                "heading": heading,
+                **({"heading": heading} if heading is not None else {}),
                 "content": content,
             },
         )
@@ -31,12 +31,11 @@ def render_typst(heading: str, content: str) -> bytes:
 
 def render_problem_images(problem: Problem):
     statement_image = render_typst(
-        problem.title or f"Problem {problem.pk}",
-        problem.statement,
+        content=problem.statement,
     )
     solution_image = render_typst(
-        "Solution",
-        problem.solution,
+        heading="Solution",
+        content=problem.solution,
     )
 
     # save old ones so we can delete them later

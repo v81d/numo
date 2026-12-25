@@ -1,4 +1,6 @@
-from django.contrib import admin
+from django.contrib import admin, messages
+
+from puzzles.rendering import render_problem_images
 
 from .models import (
     AnswerOption,
@@ -47,8 +49,21 @@ class AnswerOptionInline(admin.TabularInline):
     extra = 0
 
 
+@admin.action(description="Rerender selected problem images")
+def rerender_images(modeladmin, request, queryset):
+    for problem in queryset:
+        render_problem_images(problem)
+
+    modeladmin.message_user(
+        request,
+        f"Rerendered images for {queryset.count()} problem(s).",
+        messages.SUCCESS,
+    )
+
+
 @admin.register(Problem)
 class ProblemAdmin(admin.ModelAdmin):
+    actions = [rerender_images]
     list_display = (
         "id",
         "active",
@@ -68,7 +83,7 @@ class ProblemAdmin(admin.ModelAdmin):
 
     @admin.display(description="Skills")
     def display_skills(self, obj):
-        return ", ".join(skill.title for skill in obj.skills.all())
+        return ", ".join(skill.name for skill in obj.skills.all())
 
     def get_inline_instances(self, request, obj=None):
         if obj is None:
@@ -89,6 +104,21 @@ class ProblemAdmin(admin.ModelAdmin):
         inline_classes = inline_mapping.get(obj.answer_type, [])
 
         return [inline(self.model, self.admin_site) for inline in inline_classes]
+
+    def save_model(self, request, obj, form, change):
+        should_render = (
+            not change  # creation
+            or any(
+                field in form.changed_data
+                for field in ("title", "statement", "solution")
+            )
+        )
+
+        super().save_model(request, obj, form, change)
+
+        # render Typst sources to images
+        if should_render:
+            render_problem_images(obj)
 
 
 admin.site.register(Skill)

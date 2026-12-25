@@ -34,10 +34,10 @@ class Problem(models.Model):
         help_text="Enter an optional short name for the problem.",
     )
     statement = models.TextField(
-        help_text="Enter the LaTeX source for the problem statement.",
+        help_text="Enter the Typst source for the problem statement.",
     )
     solution = models.TextField(
-        help_text="Enter the LaTeX source for the problem solution.",
+        help_text="Enter the Typst source for the problem solution.",
     )
     skills = models.ManyToManyField(
         Skill,
@@ -68,10 +68,12 @@ class Problem(models.Model):
     rendered_statement = models.ImageField(
         upload_to="problems/statements/",
         blank=True,
+        help_text="The rendered Typst statement image.",
     )
     rendered_solution = models.ImageField(
         upload_to="problems/solutions/",
         blank=True,
+        help_text="The rendered Typst solution image.",
     )
 
     def clean(self):
