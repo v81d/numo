@@ -53,13 +53,22 @@ class ProblemAdmin(admin.ModelAdmin):
         "id",
         "active",
         "title",
+        "display_skills",
         "answer_type",
         "created_at",
         "updated_at",
     )
-    list_filter = ("active", "answer_type")
+    list_filter = ("active", "answer_type", "skills")
     search_fields = ("title", "statement")
     ordering = ("-created_at",)
+
+    def get_queryset(self, request):
+        queryset = super().get_queryset(request)
+        return queryset.prefetch_related("skills")
+
+    @admin.display(description="Skills")
+    def display_skills(self, obj):
+        return ", ".join(skill.title for skill in obj.skills.all())
 
     def get_inline_instances(self, request, obj=None):
         if obj is None:
