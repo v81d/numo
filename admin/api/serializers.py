@@ -1,6 +1,12 @@
 from rest_framework import serializers
 
-from puzzles.models import AnswerOption, Problem
+from puzzles.models import AnswerOption, Problem, Skill
+
+
+class SkillSerializer(serializers.ModelSerializer):
+    class Meta:  # pyright: ignore[reportIncompatibleVariableOverride]
+        model = Skill
+        fields = ["id", "title"]
 
 
 class AnswerOptionSerializer(serializers.ModelSerializer):
@@ -10,6 +16,7 @@ class AnswerOptionSerializer(serializers.ModelSerializer):
 
 
 class ProblemSerializer(serializers.ModelSerializer):
+    skills = SkillSerializer(many=True, read_only=True)
     options = serializers.SerializerMethodField()
 
     # why does pyright keep doing this
