@@ -8,6 +8,9 @@ class Skill(models.Model):
         help_text="Enter the name of the skill.",
     )
 
+    def __str__(self):
+        return self.title
+
 
 class Problem(models.Model):
     class Meta:
