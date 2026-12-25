@@ -1,7 +1,7 @@
 mod api;
 mod bot;
+mod commands;
 mod config;
-mod events;
 
 #[tokio::main]
 async fn main() {
