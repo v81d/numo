@@ -12,12 +12,6 @@ class DiscordUser(models.Model):
         verbose_name="Discord user ID",
         help_text="The Discord user's snowflake ID.",
     )
-    puzzles_solved = models.PositiveBigIntegerField(
-        default=0, help_text="The number of puzzles solved by the user."
-    )
-    competitions_won = models.PositiveBigIntegerField(
-        default=0, help_text="The number of competitions won by the user."
-    )
     registered_at = models.DateTimeField(
         auto_now_add=True,
         help_text="The date and time the user was registered by the bot.",
