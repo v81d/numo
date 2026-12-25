@@ -2,6 +2,13 @@ from django.core.exceptions import ValidationError
 from django.db import models
 
 
+class Skill(models.Model):
+    title = models.CharField(
+        max_length=100,
+        help_text="Enter the name of the skill.",
+    )
+
+
 class Problem(models.Model):
     class Meta:
         ordering = ["-created_at"]
@@ -28,6 +35,12 @@ class Problem(models.Model):
     )
     solution = models.TextField(
         help_text="Enter the LaTeX source for the problem solution.",
+    )
+    skills = models.ManyToManyField(
+        Skill,
+        blank=True,
+        related_name="problems",
+        help_text="Select the skills associated with the problem.",
     )
     answer_type = models.CharField(
         max_length=30,

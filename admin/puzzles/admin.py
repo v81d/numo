@@ -8,6 +8,7 @@ from .models import (
     IntegerAnswer,
     MultipleChoiceAnswer,
     Problem,
+    Skill,
 )
 
 
@@ -79,3 +80,6 @@ class ProblemAdmin(admin.ModelAdmin):
         inline_classes = inline_mapping.get(obj.answer_type, [])
 
         return [inline(self.model, self.admin_site) for inline in inline_classes]
+
+
+admin.site.register(Skill)
