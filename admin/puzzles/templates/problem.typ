@@ -1,7 +1,7 @@
 #set page(
   width: 600pt,
   height: auto,
-  margin: 24pt,
+  margin: 12pt,
 )
 
 #set text(size: 12pt)

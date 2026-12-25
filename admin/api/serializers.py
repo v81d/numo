@@ -16,6 +16,7 @@ class AnswerOptionSerializer(serializers.ModelSerializer):
 
 
 class ProblemSerializer(serializers.ModelSerializer):
+    statement = serializers.SerializerMethodField()
     skills = SkillSerializer(many=True, read_only=True)
     options = serializers.SerializerMethodField()
 
@@ -30,6 +31,16 @@ class ProblemSerializer(serializers.ModelSerializer):
             "source",
             "options",
         ]
+
+    def get_statement(self, obj: Problem):
+        if not obj.rendered_statement:
+            return None
+
+        request = self.context.get("request")
+        if request is None:
+            return obj.rendered_statement.url
+
+        return request.build_absolute_uri(obj.rendered_statement.url)
 
     def get_options(self, obj: Problem):
         # only return answer options for multiple-chocie questions

@@ -23,6 +23,9 @@ class RandomProblemView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        serializer = ProblemSerializer(problem)
+        serializer = ProblemSerializer(
+            problem,
+            context={"request": request},
+        )
 
         return Response(serializer.data)
