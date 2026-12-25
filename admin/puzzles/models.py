@@ -264,4 +264,4 @@ class AnswerOption(models.Model):
     )
 
     def __str__(self):
-        return f"{self.problem}: {self.label}"
+        return f"{self.problem} - {self.label}"
