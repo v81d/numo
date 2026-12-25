@@ -57,7 +57,13 @@ pub async fn random(ctx: Context<'_>) -> Result<(), Error> {
     ctx.send(
         poise::CreateReply::default()
             .embed(embed)
-            .attachment(attachment),
+            .attachment(attachment)
+            .components(vec![serenity::CreateActionRow::Buttons(vec![
+                serenity::CreateButton::new("submit_answer")
+                    .label("Submit Answer")
+                    .style(serenity::ButtonStyle::Primary)
+                    .emoji('📝'),
+            ])]),
     )
     .await?;
 
