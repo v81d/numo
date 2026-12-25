@@ -22,8 +22,11 @@ pub async fn start(config: Config) -> Result<(), Error> {
             commands: commands::all(),
             ..Default::default()
         }) // use specified commands but keep defaults for everything else
-        .setup(move |_ctx, _ready, _framework| {
-            Box::pin(async move { Ok(Data { backend_api_client }) })
+        .setup(move |ctx, _ready, framework| {
+            Box::pin(async move {
+                poise::builtins::register_globally(ctx, &framework.options().commands).await?;
+                Ok(Data { backend_api_client })
+            })
         }) // move backend_api_client into the closures so the framework owns it
         .build();
 
