@@ -64,6 +64,7 @@
                 --bind-address=127.0.0.1 \
                 --pid-file="$MYSQL_HOME/mysql.pid" \
                 --log-error="$MYSQL_HOME/mysql.log" \
+                --tmpdir=/tmp \
                 --user="$(id -un)" &
 
               for i in $(seq 1 30); do
