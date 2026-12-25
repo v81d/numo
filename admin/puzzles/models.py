@@ -64,6 +64,16 @@ class Problem(models.Model):
         help_text="The date and time the problem was last updated.",
     )
 
+    # rendered
+    rendered_statement = models.ImageField(
+        upload_to="problems/statements/",
+        blank=True,
+    )
+    rendered_solution = models.ImageField(
+        upload_to="problems/solutions/",
+        blank=True,
+    )
+
     def clean(self):
         super().clean()
 
