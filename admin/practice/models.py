@@ -31,9 +31,6 @@ class Attempt(models.Model):
         related_name="attempts",
         help_text="The server where the attempt occurred, if applicable.",
     )
-    submitted_answer = models.TextField(
-        help_text="The answer submitted by the user.",
-    )
     is_correct = models.BooleanField(
         help_text="Whether or not the submitted answer was correct.",
     )
