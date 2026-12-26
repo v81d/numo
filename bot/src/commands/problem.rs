@@ -178,7 +178,7 @@ pub async fn random(
 
     let problem = ctx
         .data()
-        .backend_api_client
+        .platform_client
         .get_random_problem(collection_id)
         .await?;
 

@@ -4,10 +4,10 @@ use std::env;
 pub struct Config {
     /// The Discord bot API token.
     pub discord_api_token: String,
-    /// The backend API token.
-    pub backend_api_token: String,
-    /// The backend API base URL.
-    pub backend_api_url: String,
+    /// The platform API base URL.
+    pub platform_api_base_url: String,
+    /// The platform API token.
+    pub platform_api_token: String,
 }
 
 impl Config {
@@ -15,9 +15,10 @@ impl Config {
         Self {
             discord_api_token: env::var("DISCORD_API_TOKEN")
                 .expect("DISCORD_API_TOKEN is missing."),
-            backend_api_token: env::var("BACKEND_API_TOKEN")
-                .expect("BACKEND_API_TOKEN is missing."),
-            backend_api_url: env::var("BACKEND_API_URL").expect("BACKEND_API_URL is missing."),
+            platform_api_base_url: env::var("PLATFORM_API_BASE_URL")
+                .expect("PLATFORM_API_BASE_URL is missing."),
+            platform_api_token: env::var("PLATFORM_API_TOKEN")
+                .expect("PLATFORM_API_TOKEN is missing."),
         }
     }
 }

@@ -1,11 +1,11 @@
 use poise::serenity_prelude as serenity;
 
-use crate::{api::ApiClient, commands, config::Config};
+use crate::{api::PlatformClient, commands, config::Config};
 
 /// Data available to every command.
 pub struct Data {
-    /// The backend API client.
-    pub backend_api_client: ApiClient,
+    /// The platform API client.
+    pub platform_client: PlatformClient,
 }
 
 /// Any error implementing `std::error::Error`, `Send`, and `Sync`.
@@ -17,7 +17,7 @@ pub type Context<'a> = poise::Context<'a, Data, Error>;
 async fn sync_discord_user(ctx: Context<'_>) -> Result<bool, Error> {
     if let Err(error) = ctx
         .data()
-        .backend_api_client
+        .platform_client
         .sync_discord_user(ctx.author())
         .await
     {
@@ -43,7 +43,8 @@ async fn sync_discord_user(ctx: Context<'_>) -> Result<bool, Error> {
 }
 
 pub async fn start(config: Config) -> Result<(), Error> {
-    let backend_api_client = ApiClient::new(config.backend_api_url, config.backend_api_token);
+    let platform_client =
+        PlatformClient::new(config.platform_api_base_url, config.platform_api_token);
 
     let framework = poise::Framework::builder()
         .options(poise::FrameworkOptions {
@@ -54,9 +55,9 @@ pub async fn start(config: Config) -> Result<(), Error> {
         .setup(move |ctx, _ready, framework| {
             Box::pin(async move {
                 poise::builtins::register_globally(ctx, &framework.options().commands).await?;
-                Ok(Data { backend_api_client })
+                Ok(Data { platform_client })
             })
-        }) // move backend_api_client into the closures so the framework owns it
+        }) // move the client into the closures so the framework owns it
         .build();
 
     let intents = serenity::GatewayIntents::GUILDS;
