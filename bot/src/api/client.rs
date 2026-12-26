@@ -44,7 +44,7 @@ impl ApiClient {
     /// Return a random problem from the API.
     pub async fn random_problem(
         &self,
-        collection_id: Option<i64>,
+        collection_id: Option<u64>,
     ) -> Result<ProblemResponse, reqwest::Error> {
         let mut request = self
             .client
