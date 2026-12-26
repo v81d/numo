@@ -2,10 +2,30 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from accounts.models import DiscordUser
 from puzzles.models import Problem
 
 from .permissions import IsBot
 from .serializers import ProblemSerializer
+
+
+class DiscordUserSyncView(APIView):
+    permission_classes = [IsBot]
+
+    def post(self, request):
+        discord_user_id = request.data["discord_user_id"]
+
+        user, created = DiscordUser.objects.update_or_create(
+            discord_user_id=discord_user_id,
+        )
+
+        return Response(
+            {
+                "id": user.id,  # pyright: ignore[reportAttributeAccessIssue]
+                "discord_user_id": user.discord_user_id,
+                "created": created,
+            }
+        )
 
 
 class RandomProblemView(APIView):
