@@ -14,12 +14,38 @@ pub struct Data {
 pub type Error = Box<dyn std::error::Error + Send + Sync>;
 pub type Context<'a> = poise::Context<'a, Data, Error>;
 
+async fn sync_discord_user(ctx: Context<'_>) -> Result<bool, Error> {
+    if let Err(error) = ctx
+        .data()
+        .backend_api_client
+        .sync_discord_user(ctx.author())
+        .await
+    {
+        eprintln!("Failed to synchronize Discord user: {error}");
+
+        let embed = serenity::CreateEmbed::new()
+            .title("Failed to Synchronize Account")
+            .description(
+                "Something went wrong while synchronizing your account. Please try again later or reach out for help.",
+            )
+            .color(serenity::colours::branding::RED);
+
+        ctx.send(poise::CreateReply::default().embed(embed).ephemeral(true))
+            .await?;
+
+        return Ok(false);
+    }
+
+    Ok(true)
+}
+
 pub async fn start(config: Config) -> Result<(), Error> {
     let backend_api_client = ApiClient::new(config.backend_api_url, config.backend_api_token);
 
     let framework = poise::Framework::builder()
         .options(poise::FrameworkOptions {
             commands: commands::all(),
+            command_check: Some(|ctx| Box::pin(sync_discord_user(ctx))),
             ..Default::default()
         }) // use specified commands but keep defaults for everything else
         .setup(move |ctx, _ready, framework| {

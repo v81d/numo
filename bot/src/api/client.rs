@@ -1,5 +1,9 @@
 use reqwest::Client;
 
+use poise::serenity_prelude as serenity;
+
+use crate::bot::Error;
+
 use super::models::ProblemResponse;
 
 /// The client for the bot backend API.
@@ -14,13 +18,27 @@ pub struct ApiClient {
 }
 
 impl ApiClient {
-    /// Constructs a new `ApiClient`.
+    /// Construct a new `ApiClient`.
     pub fn new(base_url: String, token: String) -> Self {
         Self {
             client: Client::new(),
             base_url: base_url.trim_end_matches('/').to_string(),
             token,
         }
+    }
+
+    /// Synchronize a Discord user with the API.
+    pub async fn sync_discord_user(&self, user: &serenity::User) -> Result<(), Error> {
+        self.client
+            .post(format!("{}/discord-users/sync", self.base_url))
+            .bearer_auth(&self.token)
+            .json(&serde_json::json!({
+                "discord_user_id": user.id.get().to_string(),
+            }))
+            .send()
+            .await?
+            .error_for_status()?;
+        Ok(())
     }
 
     /// Return a random problem from the API.
