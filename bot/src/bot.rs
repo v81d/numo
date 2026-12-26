@@ -21,7 +21,10 @@ async fn sync_discord_user(ctx: Context<'_>) -> Result<bool, Error> {
         .sync_discord_user(ctx.author())
         .await
     {
-        eprintln!("Failed to synchronize Discord user: {error}");
+        tracing::error!(
+            "Failed to synchronize Discord user (ID: {}): {error}",
+            ctx.author().id
+        );
 
         let embed = serenity::CreateEmbed::new()
             .title("Failed to Synchronize Account")

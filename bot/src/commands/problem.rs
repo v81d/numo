@@ -153,7 +153,7 @@ async fn handle_answer_submission(
         .await;
 
         if let Err(error) = result {
-            eprintln!("Failed to handle answer modal: {error}");
+            tracing::error!("Failed to handle answer modal: {error}");
         }
     });
 
