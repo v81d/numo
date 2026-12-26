@@ -30,7 +30,7 @@ impl ApiClient {
     /// Synchronize a Discord user with the API.
     pub async fn sync_discord_user(&self, user: &serenity::User) -> Result<(), Error> {
         self.client
-            .post(format!("{}/discord-users/sync", self.base_url))
+            .post(format!("{}/discord-users/sync/", self.base_url))
             .bearer_auth(&self.token)
             .json(&serde_json::json!({
                 "discord_user_id": user.id.get().to_string(),
@@ -44,7 +44,7 @@ impl ApiClient {
     /// Return a random problem from the API.
     pub async fn random_problem(&self) -> Result<ProblemResponse, reqwest::Error> {
         self.client
-            .get(format!("{}/problems/random", self.base_url))
+            .get(format!("{}/problems/random/", self.base_url))
             .bearer_auth(&self.token)
             .send()
             .await?

@@ -12,6 +12,16 @@ class Skill(models.Model):
         return self.name
 
 
+class Collection(models.Model):
+    name = models.CharField(
+        max_length=100,
+        help_text="Enter the name of the collection.",
+    )
+
+    def __str__(self):
+        return self.name
+
+
 class Problem(models.Model):
     class Meta:
         ordering = ["-created_at"]
@@ -54,6 +64,12 @@ class Problem(models.Model):
         null=True,
         blank=True,
         help_text="Enter the problem source or author, if applicable.",
+    )
+    collections = models.ManyToManyField(
+        Collection,
+        blank=True,
+        related_name="problems",
+        help_text="Select the collection(s) the problem belongs to.",
     )
     created_at = models.DateTimeField(
         auto_now_add=True,

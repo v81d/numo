@@ -1,11 +1,17 @@
 from rest_framework import serializers
 
-from puzzles.models import AnswerOption, Problem, Skill
+from puzzles.models import AnswerOption, Collection, Problem, Skill
 
 
 class SkillSerializer(serializers.ModelSerializer):
     class Meta:  # pyright: ignore[reportIncompatibleVariableOverride]
         model = Skill
+        fields = "__all__"
+
+
+class CollectionSerializer(serializers.ModelSerializer):
+    class Meta:  # pyright: ignore[reportIncompatibleVariableOverride]
+        model = Collection
         fields = "__all__"
 
 
@@ -18,6 +24,7 @@ class AnswerOptionSerializer(serializers.ModelSerializer):
 class ProblemSerializer(serializers.ModelSerializer):
     statement = serializers.SerializerMethodField()
     skills = SkillSerializer(many=True, read_only=True)
+    skills = CollectionSerializer(many=True, read_only=True)
     options = serializers.SerializerMethodField()
 
     # why does pyright keep doing this
@@ -29,6 +36,7 @@ class ProblemSerializer(serializers.ModelSerializer):
             "statement",
             "skills",
             "source",
+            "collection",
             "options",
         ]
 

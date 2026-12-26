@@ -4,6 +4,7 @@ from puzzles.rendering import render_problem_images
 
 from .models import (
     AnswerOption,
+    Collection,
     DecimalAnswer,
     ExpressionAnswer,
     FractionAnswer,
@@ -122,3 +123,4 @@ class ProblemAdmin(admin.ModelAdmin):
 
 
 admin.site.register(Skill)
+admin.site.register(Collection)
