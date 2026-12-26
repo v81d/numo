@@ -1,4 +1,7 @@
-use crate::bot::{Context, Error};
+use crate::{
+    api::ProblemResponse,
+    bot::{Context, Error},
+};
 use poise::serenity_prelude as serenity;
 use std::time::Duration;
 
@@ -176,7 +179,7 @@ pub async fn random(
 ) -> Result<(), Error> {
     ctx.defer().await?;
 
-    let problem = ctx
+    let problem: ProblemResponse = ctx
         .data()
         .platform_client
         .get_random_problem(collection_id)

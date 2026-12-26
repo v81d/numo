@@ -2,6 +2,7 @@ mod api;
 mod bot;
 mod commands;
 mod config;
+mod utils;
 
 use tracing_subscriber::EnvFilter;
 
