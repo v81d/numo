@@ -6,13 +6,25 @@ from puzzles.models import AnswerOption, Collection, Problem, Skill
 class SkillSerializer(serializers.ModelSerializer):
     class Meta:  # pyright: ignore[reportIncompatibleVariableOverride]
         model = Skill
-        fields = "__all__"
+        fields = ["id", "name"]
 
 
 class CollectionSerializer(serializers.ModelSerializer):
+    children = serializers.SerializerMethodField()
+    problem_ids = serializers.PrimaryKeyRelatedField(
+        source="problems", many=True, read_only=True
+    )
+
     class Meta:  # pyright: ignore[reportIncompatibleVariableOverride]
         model = Collection
-        fields = "__all__"
+        fields = ["id", "name", "children", "problem_ids"]
+
+    def get_children(self, obj: CollectionSerializer):
+        return CollectionSerializer(
+            obj.children.all(),  # pyright: ignore[reportAttributeAccessIssue]
+            many=True,
+            context=self.context,
+        ).data
 
 
 class AnswerOptionSerializer(serializers.ModelSerializer):

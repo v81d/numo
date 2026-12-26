@@ -1,4 +1,5 @@
-from rest_framework import status
+from rest_framework import generics
+from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -6,7 +7,7 @@ from accounts.models import DiscordUser
 from puzzles.models import Collection, Problem
 
 from .permissions import IsBot
-from .serializers import ProblemSerializer
+from .serializers import CollectionSerializer, ProblemSerializer
 
 
 def get_descendant_collection_ids(collection):
@@ -55,6 +56,26 @@ class DiscordUserSyncView(APIView):
         )
 
 
+class CollectionListView(generics.ListAPIView):
+    permission_classes = [IsBot]
+    serializer_class = CollectionSerializer
+
+    def get_queryset(self):
+        parent_collection_id = self.request.query_params.get("parent_collection_id")
+
+        if parent_collection_id:
+            parent_collection = Collection.objects.filter(
+                pk=parent_collection_id
+            ).first()
+
+            if parent_collection is None:
+                raise NotFound("Parent collection not found.")
+
+            return Collection.objects.filter(pk=parent_collection.pk)
+
+        return Collection.objects.filter(parents__isnull=True).distinct()
+
+
 class RandomProblemView(APIView):
     permission_classes = [IsBot]
 
@@ -67,10 +88,7 @@ class RandomProblemView(APIView):
         if collection_id:
             collection = Collection.objects.filter(pk=collection_id).first()
             if collection is None:
-                return Response(
-                    {"detail": "Collection not found."},
-                    status=status.HTTP_404_NOT_FOUND,
-                )
+                raise NotFound("Collection not found.")
 
             # include child collections
             collection_ids = get_descendant_collection_ids(collection)
@@ -83,10 +101,7 @@ class RandomProblemView(APIView):
         if problem is None:
             # INFO: https://www.django-rest-framework.org/api-guide/exceptions
             # use "detail" for error messages
-            return Response(
-                {"detail": "No active problems available."},
-                status=status.HTTP_404_NOT_FOUND,
-            )
+            raise NotFound("No active problems available.")
 
         serializer = ProblemSerializer(
             problem,
