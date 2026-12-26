@@ -45,10 +45,10 @@ impl PlatformClient {
     pub async fn get_collections(
         &self,
         parent_collection_id: Option<u64>,
-    ) -> Result<CollectionResponse, reqwest::Error> {
+    ) -> Result<Vec<CollectionResponse>, reqwest::Error> {
         let mut request = self
             .client
-            .get(format!("{}/discord-users/sync", self.api_base_url))
+            .get(format!("{}/collections/", self.api_base_url))
             .bearer_auth(&self.api_token);
 
         if let Some(parent_collection_id) = parent_collection_id {
@@ -59,7 +59,7 @@ impl PlatformClient {
             .send()
             .await?
             .error_for_status()?
-            .json::<CollectionResponse>()
+            .json::<Vec<CollectionResponse>>()
             .await
     }
 
