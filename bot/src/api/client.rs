@@ -42,7 +42,7 @@ impl ApiClient {
     }
 
     /// Return a random problem from the API.
-    pub async fn random_problem(
+    pub async fn get_random_problem(
         &self,
         collection_id: Option<u64>,
     ) -> Result<ProblemResponse, reqwest::Error> {

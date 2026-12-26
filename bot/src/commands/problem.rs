@@ -168,10 +168,19 @@ pub async fn problem(_ctx: Context<'_>) -> Result<(), Error> {
 
 /// Get a random problem.
 #[poise::command(slash_command)]
-pub async fn random(ctx: Context<'_>) -> Result<(), Error> {
+pub async fn random(
+    ctx: Context<'_>,
+    #[description = "The ID of the collection to draw the problem from."] collection_id: Option<
+        u64,
+    >,
+) -> Result<(), Error> {
     ctx.defer().await?;
 
-    let problem = ctx.data().backend_api_client.random_problem().await?;
+    let problem = ctx
+        .data()
+        .backend_api_client
+        .get_random_problem(collection_id)
+        .await?;
 
     // attach problem image
     let image = reqwest::get(&problem.statement)
