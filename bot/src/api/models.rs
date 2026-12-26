@@ -18,6 +18,8 @@ pub struct CollectionResponse {
     pub name: String,
     /// The children collections associated with this collection.
     pub children: Vec<CollectionResponse>,
+    /// The problem IDs directly associated with the collection.
+    pub problem_ids: Vec<u64>,
 }
 
 /// An option object for a multiple-choice problem returned by the API.
