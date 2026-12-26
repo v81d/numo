@@ -199,16 +199,12 @@ pub async fn random(
             problem
                 .title
                 .clone()
-                .unwrap_or(format!("Problem #{}", problem.id)),
+                .unwrap_or(format!("Problem `#{}`", problem.id)),
         )
         .description("A wild puzzle has appeared! Let's test your skills.")
         .timestamp(serenity::Timestamp::now())
         .color(serenity::colours::branding::YELLOW)
-        .image("attachment://problem.png")
-        .author(serenity::CreateEmbedAuthor::new(format!(
-            "Problem requested by {}",
-            ctx.author().display_name()
-        )));
+        .image("attachment://problem.png");
 
     // add the skills
     if !problem.skills.is_empty() {
