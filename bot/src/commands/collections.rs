@@ -42,7 +42,7 @@ fn get_collections_root_view(
 
     let mut rows = vec![serenity::CreateActionRow::SelectMenu(select)];
 
-    if total_dropdown_pages > 0 {
+    if total_dropdown_pages > 1 {
         // only show nav buttons if there is more than 1 page
         rows.push(serenity::CreateActionRow::Buttons(vec![
             serenity::CreateButton::new(ROOT_PREVIOUS_INTERACTION_ID)
