@@ -10,9 +10,13 @@ To host the Django project, you must run a MySQL or MariaDB database server. Ple
 This section is applicable only for development. For security and maintenance reasons, do not follow these instructions in production.
 To create and initialize a MariaDB server for development purposes, follow the steps below carefully in order.
 
-### Enter the Nix Development Shell
+First, make sure your working directory is `admin/`.
 
-The Nix flake already provides a shell hook to create the MariaDB instance in `.dev/mariadb`. To enter this shell, run:
+### Entering the Nix Development Shell
+
+The Nix flake already provides a shell hook to create the MariaDB instance in `.dev/mariadb`.
+
+Make sure you have the [Nix package manager](https://nixos.org) (available on macOS and Linux, including WSL2 for Windows) installed. Then:
 
 ```bash
 nix develop
@@ -20,7 +24,7 @@ nix develop
 
 Verify that no errors appeared and the `.dev/mariadb` folder was created in the project directory.
 
-### Initialize the Database
+### Initializing the Database
 
 Now, you must create and initialize the database in the newly created MariaDB instance.
 
@@ -42,7 +46,7 @@ CREATE DATABASE numo
 
 You can now exit the shell with the `exit` command.
 
-### Update the Environment
+### Updating the Environment
 
 After setting up the MariaDB server, create `.env` at the project root:
 
