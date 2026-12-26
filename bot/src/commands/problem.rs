@@ -1,5 +1,164 @@
 use crate::bot::{Context, Error};
 use poise::serenity_prelude as serenity;
+use std::time::Duration;
+
+/// The answer submission modal for integer and decimal answers.
+#[derive(Debug, poise::Modal)]
+#[name = "Submit Number"]
+struct NumberSubmitAnswerModal {
+    /// The user's integral or decimal answer.
+    #[name = "Your answer"]
+    #[placeholder = "Enter a number"]
+    answer: String,
+}
+
+/// The answer submission modal for fraction answers.
+#[derive(Debug, poise::Modal)]
+#[name = "Submit Fraction"]
+struct FractionSubmitAnswerModal {
+    /// The numerator of the user's answer.
+    #[name = "Numerator"]
+    #[placeholder = "Enter the numerator of the fraction"]
+    numerator: String,
+    /// The denominator of the user's answer.
+    #[name = "Denominator"]
+    #[placeholder = "Enter the denominator of the fraction"]
+    denominator: String,
+}
+
+/// The answer submission modal for expression answers.
+#[derive(Debug, poise::Modal)]
+#[name = "Submit Expression"]
+struct ExpressionSubmitAnswerModal {
+    /// The expression of the user's answer.
+    #[name = "Your answer"]
+    #[placeholder = "Enter a mathematical expression"]
+    expression: String,
+}
+
+/// Create the answer type menu dropdown.
+fn create_answer_type_menu() -> serenity::CreateActionRow {
+    serenity::CreateActionRow::SelectMenu(
+        serenity::CreateSelectMenu::new(
+            "select_answer_type",
+            serenity::CreateSelectMenuKind::String {
+                options: vec![
+                    serenity::CreateSelectMenuOption::new("Integer", "integer"),
+                    serenity::CreateSelectMenuOption::new("Decimal", "decimal"),
+                    serenity::CreateSelectMenuOption::new("Fraction", "fraction"),
+                    serenity::CreateSelectMenuOption::new("Expression", "expression"),
+                ],
+            },
+        )
+        .placeholder("Choose your answer type")
+        .min_values(1)
+        .max_values(1),
+    )
+}
+
+/// Handle the user's selected answer type.
+async fn handle_answer_submission(
+    ctx: Context<'_>,
+    button_interaction: serenity::ComponentInteraction,
+    author_id: serenity::UserId,
+) -> Result<(), Error> {
+    // dropdown
+    button_interaction
+        .create_response(
+            ctx.serenity_context(),
+            serenity::CreateInteractionResponse::Message(
+                serenity::CreateInteractionResponseMessage::new()
+                    .content("Choose how you want to submit your answer:")
+                    .components(vec![create_answer_type_menu()])
+                    .ephemeral(true),
+            ),
+        )
+        .await?;
+
+    // wait for the user to choose an answer type
+    let Some(interaction) = serenity::ComponentInteractionCollector::new(ctx.serenity_context())
+        .filter(move |interaction| {
+            interaction.data.custom_id == "select_answer_type" && interaction.user.id == author_id
+        })
+        .timeout(Duration::from_secs(300))
+        .await
+    else {
+        return Ok(());
+    };
+
+    let Some(answer_type) = (match &interaction.data.kind {
+        serenity::ComponentInteractionDataKind::StringSelect { values } => values.first().cloned(),
+        _ => None,
+    }) else {
+        return Ok(());
+    };
+
+    button_interaction
+        .delete_response(ctx.serenity_context())
+        .await?;
+
+    let serenity_ctx = ctx.serenity_context().clone();
+
+    tokio::spawn(async move {
+        let result: Result<(), Error> = async {
+            match answer_type.as_str() {
+                "integer" | "decimal" => {
+                    let submission =
+                        poise::execute_modal_on_component_interaction::<NumberSubmitAnswerModal>(
+                            &serenity_ctx,
+                            interaction,
+                            None,
+                            Some(Duration::from_secs(300)),
+                        )
+                        .await?;
+
+                    if let Some(submission) = submission {
+                        // TODO: validate user answer
+                    }
+                }
+                "fraction" => {
+                    let submission =
+                        poise::execute_modal_on_component_interaction::<FractionSubmitAnswerModal>(
+                            &serenity_ctx,
+                            interaction,
+                            None,
+                            Some(Duration::from_secs(300)),
+                        )
+                        .await?;
+
+                    if let Some(submission) = submission {
+                        // TODO: validate user answer
+                    }
+                }
+                "expression" => {
+                    let submission = poise::execute_modal_on_component_interaction::<
+                        ExpressionSubmitAnswerModal,
+                    >(
+                        &serenity_ctx,
+                        interaction,
+                        None,
+                        Some(Duration::from_secs(300)),
+                    )
+                    .await?;
+
+                    if let Some(submission) = submission {
+                        // TODO: validate user answer
+                    }
+                }
+                _ => {}
+            }
+
+            Ok(())
+        }
+        .await;
+
+        if let Err(error) = result {
+            eprintln!("Failed to handle answer modal: {error}");
+        }
+    });
+
+    Ok(())
+}
 
 /// Commands for fetching problems.
 #[poise::command(slash_command, subcommands("random"))]
@@ -10,17 +169,19 @@ pub async fn problem(_ctx: Context<'_>) -> Result<(), Error> {
 /// Get a random problem.
 #[poise::command(slash_command)]
 pub async fn random(ctx: Context<'_>) -> Result<(), Error> {
-    ctx.defer().await?; // give the bot more time since it's an API request
+    ctx.defer().await?;
 
     let problem = ctx.data().backend_api_client.random_problem().await?;
 
-    // attach image
+    // attach problem image
     let image = reqwest::get(&problem.statement)
         .await?
         .error_for_status()?
         .bytes()
         .await?;
     let attachment = serenity::CreateAttachment::bytes(image, "problem.png");
+
+    // create embed with all the problem info
     let mut embed = serenity::CreateEmbed::new()
         .title(
             problem
@@ -37,10 +198,7 @@ pub async fn random(ctx: Context<'_>) -> Result<(), Error> {
             ctx.author().display_name()
         )));
 
-    if let Some(source) = problem.source {
-        embed = embed.footer(serenity::CreateEmbedFooter::new(source));
-    }
-
+    // add the skills
     if !problem.skills.is_empty() {
         embed = embed.field(
             "Skills",
@@ -51,21 +209,95 @@ pub async fn random(ctx: Context<'_>) -> Result<(), Error> {
                 .collect::<Vec<_>>()
                 .join(", "),
             false,
-        )
+        );
     }
+
+    // add the source if one exists
+    if let Some(source) = &problem.source {
+        embed = embed.footer(serenity::CreateEmbedFooter::new(source));
+    }
+
+    // dropdown if options exist (multiple-choice questions)
+    // otherwise use a submit button
+    let components = if let Some(options) = &problem.options {
+        let options = options
+            .iter()
+            .map(|option| {
+                serenity::CreateSelectMenuOption::new(
+                    format!("({}) {}", option.label, option.text),
+                    option.label.clone(),
+                )
+            })
+            .collect();
+
+        // we only need to include the options menu
+        vec![serenity::CreateActionRow::SelectMenu(
+            serenity::CreateSelectMenu::new(
+                "submit_multiple_choice_answer",
+                serenity::CreateSelectMenuKind::String { options },
+            )
+            .placeholder("Select an answer choice")
+            .min_values(1)
+            .max_values(1),
+        )]
+    } else {
+        // just a button to submit the answer
+        vec![serenity::CreateActionRow::Buttons(vec![
+            serenity::CreateButton::new("submit_answer")
+                .label("Submit Answer")
+                .style(serenity::ButtonStyle::Primary),
+        ])]
+    };
 
     ctx.send(
         poise::CreateReply::default()
             .embed(embed)
             .attachment(attachment)
-            .components(vec![serenity::CreateActionRow::Buttons(vec![
-                serenity::CreateButton::new("submit_answer")
-                    .label("Submit Answer")
-                    .style(serenity::ButtonStyle::Primary)
-                    .emoji('📝'),
-            ])]),
+            .components(components),
     )
     .await?;
+
+    // wait for the user to interact with the problem
+    let author_id = ctx.author().id; // NOTE: this is to check if the interacting user is the
+                                     // original requester
+
+    if problem.options.is_some() {
+        // wait for the multiple-choice selection
+        if let Some(interaction) =
+            serenity::ComponentInteractionCollector::new(ctx.serenity_context())
+                .filter(move |interaction| {
+                    interaction.data.custom_id == "submit_multiple_choice_answer"
+                        && interaction.user.id == author_id
+                })
+                .timeout(Duration::from_secs(3600)) // 1 hr
+                .await
+        {
+            if let serenity::ComponentInteractionDataKind::StringSelect { values } =
+                &interaction.data.kind
+            {
+                if let Some(answer) = values.first() {
+                    // TODO: validate user selection
+                }
+            }
+        }
+    } else {
+        // wait for user to press the button
+        loop {
+            let Some(interaction) =
+                serenity::ComponentInteractionCollector::new(ctx.serenity_context())
+                    .filter(move |interaction| {
+                        interaction.data.custom_id == "submit_answer"
+                            && interaction.user.id == author_id
+                    })
+                    .timeout(Duration::from_secs(3600))
+                    .await
+            else {
+                break;
+            };
+
+            handle_answer_submission(ctx, interaction, author_id).await?;
+        }
+    }
 
     Ok(())
 }
