@@ -66,7 +66,10 @@ pub async fn start(config: Config) -> Result<(), Error> {
         .framework(framework)
         .await?;
 
-    client.start().await?;
+    // sharding:
+    // https://serenity-rs.github.io/poise/current/serenity/gateway/index.html#sharding
+    // https://docs.discord.com/developers/events/gateway#sharding
+    client.start_autosharded().await?;
 
     Ok(())
 }
