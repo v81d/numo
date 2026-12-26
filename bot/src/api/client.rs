@@ -42,10 +42,20 @@ impl ApiClient {
     }
 
     /// Return a random problem from the API.
-    pub async fn random_problem(&self) -> Result<ProblemResponse, reqwest::Error> {
-        self.client
+    pub async fn random_problem(
+        &self,
+        collection_id: Option<i64>,
+    ) -> Result<ProblemResponse, reqwest::Error> {
+        let mut request = self
+            .client
             .get(format!("{}/problems/random/", self.base_url))
-            .bearer_auth(&self.token)
+            .bearer_auth(&self.token);
+
+        if let Some(collection_id) = collection_id {
+            request = request.query(&[("collection_id", collection_id)]);
+        }
+
+        request
             .send()
             .await?
             .error_for_status()?
