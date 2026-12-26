@@ -17,6 +17,13 @@ class Collection(models.Model):
         max_length=100,
         help_text="Enter the name of the collection.",
     )
+    parents = models.ManyToManyField(
+        "self",
+        blank=True,
+        symmetrical=False,
+        related_name="children",
+        help_text="Select the parent collection(s) this collection belongs to.",
+    )
 
     def __str__(self):
         return self.name

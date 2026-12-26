@@ -62,6 +62,9 @@ def rerender_images(modeladmin, request, queryset):
     )
 
 
+admin.site.register(Skill)
+
+
 @admin.register(Problem)
 class ProblemAdmin(admin.ModelAdmin):
     actions = [rerender_images]
@@ -70,6 +73,7 @@ class ProblemAdmin(admin.ModelAdmin):
         "active",
         "title",
         "display_skills",
+        "display_collections",
         "answer_type",
         "created_at",
         "updated_at",
@@ -85,6 +89,10 @@ class ProblemAdmin(admin.ModelAdmin):
     @admin.display(description="Skills")
     def display_skills(self, obj):
         return ", ".join(skill.name for skill in obj.skills.all())
+
+    @admin.display(description="Collections")
+    def display_collections(self, obj):
+        return ", ".join(collection.name for collection in obj.collections.all())
 
     def get_inline_instances(self, request, obj=None):
         if obj is None:
@@ -122,5 +130,30 @@ class ProblemAdmin(admin.ModelAdmin):
             render_problem_images(obj)
 
 
-admin.site.register(Skill)
-admin.site.register(Collection)
+@admin.register(Collection)
+class CollectionAdmin(admin.ModelAdmin):
+    list_display = (
+        "id",
+        "name",
+        "display_direct_parents",
+        "display_direct_children",
+    )
+    search_fields = ("name",)
+
+    def get_queryset(self, request):
+        return (
+            super()
+            .get_queryset(request)
+            .prefetch_related(
+                "parents",
+                "children",
+            )
+        )
+
+    @admin.display(description="Direct Parents")
+    def display_direct_parents(self, obj):
+        return ", ".join(parent.name for parent in obj.parents.all())
+
+    @admin.display(description="Direct Children")
+    def display_direct_children(self, obj):
+        return ", ".join(child.name for child in obj.children.all())

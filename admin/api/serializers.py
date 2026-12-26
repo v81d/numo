@@ -24,7 +24,7 @@ class AnswerOptionSerializer(serializers.ModelSerializer):
 class ProblemSerializer(serializers.ModelSerializer):
     statement = serializers.SerializerMethodField()
     skills = SkillSerializer(many=True, read_only=True)
-    skills = CollectionSerializer(many=True, read_only=True)
+    collections = CollectionSerializer(many=True, read_only=True)
     options = serializers.SerializerMethodField()
 
     # why does pyright keep doing this
@@ -36,7 +36,7 @@ class ProblemSerializer(serializers.ModelSerializer):
             "statement",
             "skills",
             "source",
-            "collection",
+            "collections",
             "options",
         ]
 
