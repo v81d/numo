@@ -4,9 +4,20 @@ use serde::Deserialize;
 #[derive(Debug, Deserialize)]
 pub struct SkillResponse {
     /// The unique ID of the skill.
-    pub id: i64,
+    pub id: u64,
     /// The name of the skill.
     pub name: String,
+}
+
+/// A collection object returned by the API.
+#[derive(Debug, Deserialize)]
+pub struct CollectionResponse {
+    /// The unique ID of the collection.
+    pub id: u64,
+    /// The name of the collection.
+    pub name: String,
+    /// The children collections associated with this collection.
+    pub children: Vec<CollectionResponse>,
 }
 
 /// An option object for a multiple-choice problem returned by the API.
@@ -22,7 +33,7 @@ pub struct ProblemOptionResponse {
 #[derive(Debug, Deserialize)]
 pub struct ProblemResponse {
     /// The unique ID of the problem.
-    pub id: i64,
+    pub id: u64,
     /// The title of the problem.
     pub title: Option<String>,
     /// The problem statement.

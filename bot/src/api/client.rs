@@ -2,7 +2,7 @@ use reqwest::Client;
 
 use poise::serenity_prelude as serenity;
 
-use crate::bot::Error;
+use crate::{api::CollectionResponse, bot::Error};
 
 use super::models::ProblemResponse;
 
@@ -39,6 +39,28 @@ impl PlatformClient {
             .await?
             .error_for_status()?;
         Ok(())
+    }
+
+    /// Get the list of children of a collection, or all collections.
+    pub async fn get_collections(
+        &self,
+        parent_collection_id: Option<u64>,
+    ) -> Result<CollectionResponse, reqwest::Error> {
+        let mut request = self
+            .client
+            .get(format!("{}/discord-users/sync", self.api_base_url))
+            .bearer_auth(&self.api_token);
+
+        if let Some(parent_collection_id) = parent_collection_id {
+            request = request.query(&[("parent_collection_id", parent_collection_id)]);
+        }
+
+        request
+            .send()
+            .await?
+            .error_for_status()?
+            .json::<CollectionResponse>()
+            .await
     }
 
     /// Return a random problem from the API.
