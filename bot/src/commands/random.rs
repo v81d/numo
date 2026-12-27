@@ -6,6 +6,7 @@ use poise::serenity_prelude as serenity;
 use std::time::Duration;
 
 const SELECT_ANSWER_TYPE_INTERACTION_ID: &str = "select_answer_type";
+const SUBMIT_ANSWER_INTERACTION_ID: &str = "submit_answer";
 const SUBMIT_MULTIPLE_CHOICE_ANSWER_INTERACTION_ID: &str = "submit_multiple_choice_answer";
 
 const NUMBER_MENU_OPTION_VALUE: &str = "number";
@@ -176,13 +177,7 @@ async fn handle_answer_submission(
     Ok(())
 }
 
-/// Commands for fetching problems.
-#[poise::command(slash_command, subcommands("random"))]
-pub async fn problem(_ctx: Context<'_>) -> Result<(), Error> {
-    Ok(())
-}
-
-/// Get a random problem.
+/// Draw a random problem and test your skills.
 #[poise::command(slash_command)]
 pub async fn random(
     ctx: Context<'_>,
@@ -278,7 +273,7 @@ pub async fn random(
     } else {
         // just a button to submit the answer
         vec![serenity::CreateActionRow::Buttons(vec![
-            serenity::CreateButton::new("submit_answer")
+            serenity::CreateButton::new(SUBMIT_ANSWER_INTERACTION_ID)
                 .label("Submit Answer")
                 .style(serenity::ButtonStyle::Primary),
         ])]
@@ -316,7 +311,7 @@ pub async fn random(
             let Some(interaction) =
                 serenity::ComponentInteractionCollector::new(ctx.serenity_context())
                     .filter(move |interaction| {
-                        interaction.data.custom_id == "submit_answer"
+                        interaction.data.custom_id == SUBMIT_ANSWER_INTERACTION_ID
                             && interaction.user.id == author_id
                     })
                     .timeout(Duration::from_secs(3600))
