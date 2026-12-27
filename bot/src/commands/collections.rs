@@ -16,6 +16,15 @@ const CHILD_PREVIOUS_INTERACTION_ID: &str = "collections_child_previous";
 const CHILD_NEXT_INTERACTION_ID: &str = "collections_child_next";
 const RETURN_TO_ROOT_INTERACTION_ID: &str = "collections_return_to_root";
 
+fn get_total_collection_problems(collection: &CollectionResponse) -> usize {
+    collection.problem_ids.len()
+        + collection
+            .children
+            .iter()
+            .map(get_total_collection_problems)
+            .sum::<usize>()
+}
+
 fn get_collections_root_view(
     collections: &[CollectionResponse],
     dropdown_page: usize,
@@ -31,6 +40,11 @@ fn get_collections_root_view(
                 truncate(&collection.name, 100),
                 collection.id.to_string(),
             )
+            .description(format!(
+                "{} problem(s), {} subcollection(s)",
+                get_total_collection_problems(collection),
+                collection.children.len(),
+            ))
         })
         .collect();
 
@@ -57,7 +71,7 @@ fn get_collections_root_view(
     }
 
     let embed = serenity::CreateEmbed::new()
-        .title("Browse Collections")
+        .title("All Collections")
         .description("Select a collection from the dropdown to view its subcollections.")
         .footer(serenity::CreateEmbedFooter::new(format!(
             "Page {} of {}",
@@ -69,21 +83,110 @@ fn get_collections_root_view(
     (embed, rows)
 }
 
-fn get_collection_child_pages(collection: &CollectionResponse) -> Vec<String> {
-    if collection.children.is_empty() {
-        return vec!["This collection has no subcollections.".to_string()];
+fn get_collections_parent_view(
+    parent: &CollectionResponse,
+    children: &[CollectionResponse],
+    dropdown_page: usize,
+) -> (serenity::CreateEmbed, Vec<serenity::CreateActionRow>) {
+    let total_dropdown_pages = children.len().div_ceil(MAX_SELECT_MENU_ITEMS);
+    let start = dropdown_page * MAX_SELECT_MENU_ITEMS;
+    let end = (start + MAX_SELECT_MENU_ITEMS).min(children.len());
+
+    let options = children[start..end]
+        .iter()
+        .map(|collection| {
+            serenity::CreateSelectMenuOption::new(
+                truncate(&collection.name, 100),
+                collection.id.to_string(),
+            )
+            .description(format!(
+                "{} problem(s), {} subcollection(s)",
+                get_total_collection_problems(collection),
+                collection.children.len(),
+            ))
+        })
+        .collect();
+
+    let select = serenity::CreateSelectMenu::new(
+        SELECT_COLLECTION_INTERACTION_ID,
+        serenity::CreateSelectMenuKind::String { options },
+    )
+    .placeholder("Choose a subcollection to inspect");
+
+    let mut rows = Vec::new();
+
+    if !children.is_empty() {
+        rows.push(serenity::CreateActionRow::SelectMenu(select))
     }
 
+    if total_dropdown_pages > 1 {
+        rows.push(serenity::CreateActionRow::Buttons(vec![
+            serenity::CreateButton::new(ROOT_PREVIOUS_INTERACTION_ID)
+                .label("Previous")
+                .style(serenity::ButtonStyle::Secondary)
+                .disabled(dropdown_page == 0),
+            serenity::CreateButton::new(ROOT_NEXT_INTERACTION_ID)
+                .label("Next")
+                .style(serenity::ButtonStyle::Secondary)
+                .disabled(dropdown_page + 1 >= total_dropdown_pages),
+        ]));
+    }
+
+    let embed = serenity::CreateEmbed::new()
+        .title(format!("{} Collection", parent.name))
+        .description(format!(
+            "Browse and inspect the **{}** collection.",
+            parent.name,
+        ))
+        .field("Collection ID", format!("`#{}`", parent.id), true)
+        .field("Subcollections", children.len().to_string(), true)
+        .field(
+            "Problems",
+            get_total_collection_problems(parent).to_string(),
+            true,
+        )
+        .footer(serenity::CreateEmbedFooter::new(format!(
+            "Page {} of {}",
+            dropdown_page + 1,
+            total_dropdown_pages.max(1),
+        )))
+        .color(serenity::colours::branding::FUCHSIA);
+
+    (embed, rows)
+}
+
+fn get_collection_child_pages(collection: &CollectionResponse) -> Vec<String> {
+    let problems = get_total_collection_problems(collection);
+
+    if collection.children.is_empty() {
+        if problems == 0 {
+            return vec![String::from(
+                "This collection has no problems or subcollections.",
+            )];
+        } else {
+            return vec![format!(
+                "This collection has **{} problem(s)** but no subcollections.",
+                problems
+            )];
+        }
+    }
+
+    let metadata = format!(
+        "This collection has **{} problem(s)** across **{} subcollection(s)**.",
+        problems,
+        collection.children.len()
+    );
+
     let mut pages = Vec::new();
-    let mut current_page = String::new();
+    let mut current_page = metadata.clone();
 
     for child in &collection.children {
         let name = truncate(&child.name, 120);
         let entry = format!(
-            "┌ **{name}** (`#{}`)\n\
-             └ {} problem(s), {} subcollection(s)\n\n",
+            "\n\n┌ **{name}** (`#{}`)\n\
+             └ {} problem(s), {} subcollection(s)",
             child.id,
-            child.problem_ids.len(),
+            problems,
             child.children.len(),
         );
 
@@ -93,7 +196,7 @@ fn get_collection_child_pages(collection: &CollectionResponse) -> Vec<String> {
             && current_page.chars().count() + entry.chars().count() > MAX_EMBED_DESCRIPTION_CHARS
         {
             pages.push(current_page);
-            current_page = String::new();
+            current_page = metadata.clone();
         }
 
         current_page.push_str(&entry);
@@ -119,11 +222,13 @@ fn get_collection_child_view(
         .unwrap_or("No subcollections found.");
 
     let embed = serenity::CreateEmbed::new()
-        .title(&collection.name)
+        .title(format!(
+            "{} Collection (`#{}`)",
+            collection.name, collection.id
+        ))
         .description(description)
         .footer(serenity::CreateEmbedFooter::new(format!(
-            "{} subcollection(s), page {} of {}",
-            collection.children.len(),
+            "Page {} of {}",
             page + 1,
             total_list_pages,
         )))
@@ -139,7 +244,7 @@ fn get_collection_child_view(
             .style(serenity::ButtonStyle::Secondary)
             .disabled(page + 1 >= total_list_pages),
         serenity::CreateButton::new(RETURN_TO_ROOT_INTERACTION_ID)
-            .label("Return to Collections")
+            .label("Return")
             .style(serenity::ButtonStyle::Primary),
     ]);
 
@@ -148,14 +253,45 @@ fn get_collection_child_view(
 
 /// Browse available problem collections.
 #[poise::command(slash_command)]
-pub async fn collections(ctx: Context<'_>) -> Result<(), Error> {
+pub async fn collections(
+    ctx: Context<'_>,
+    #[description = "The ID of the parent collection to inspect. Leave blank to see view all top-level collections."]
+    id: Option<u64>,
+) -> Result<(), Error> {
     ctx.defer().await?;
 
-    let collections: Vec<CollectionResponse> =
-        ctx.data().platform_client.get_collections(None).await?;
+    let parent_collection: Option<CollectionResponse> = if let Some(id) = id {
+        match ctx.data().platform_client.get_collection(id).await {
+            Ok(collection) => Some(collection),
+            Err(_) => {
+                let embed = serenity::CreateEmbed::new()
+                    .title("Error Loading Collection")
+                    .description(format!("Failed to load the collection with ID `#{}`.", id))
+                    .color(serenity::colours::branding::RED);
 
-    if collections.is_empty() {
-        ctx.say("There are no collections available.").await?;
+                ctx.send(poise::CreateReply::default().embed(embed).ephemeral(true))
+                    .await?;
+
+                return Ok(());
+            }
+        }
+    } else {
+        None
+    };
+
+    let collections = if let Some(parent_collection) = &parent_collection {
+        parent_collection.children.clone()
+    } else {
+        ctx.data().platform_client.get_collections().await?
+    };
+
+    if collections.is_empty() && parent_collection.is_none() {
+        let embed = serenity::CreateEmbed::new()
+            .title("No Collections")
+            .description("There are no available collections.")
+            .color(serenity::colours::branding::RED);
+        ctx.send(poise::CreateReply::default().embed(embed).ephemeral(true))
+            .await?;
         return Ok(());
     }
 
@@ -163,7 +299,11 @@ pub async fn collections(ctx: Context<'_>) -> Result<(), Error> {
     let mut root_selected_collection_idx: Option<usize> = None;
     let mut child_collection_page = 0;
 
-    let (embed, components) = get_collections_root_view(&collections, root_dropdown_page);
+    let (embed, components) = if let Some(parent_collection) = &parent_collection {
+        get_collections_parent_view(parent_collection, &collections, root_dropdown_page)
+    } else {
+        get_collections_root_view(&collections, root_dropdown_page)
+    };
 
     let reply = ctx
         .send(
@@ -247,7 +387,12 @@ pub async fn collections(ctx: Context<'_>) -> Result<(), Error> {
             RETURN_TO_ROOT_INTERACTION_ID => {
                 root_selected_collection_idx = None;
                 child_collection_page = 0;
-                get_collections_root_view(&collections, root_dropdown_page)
+
+                if let Some(parent_collection) = &parent_collection {
+                    get_collections_parent_view(parent_collection, &collections, root_dropdown_page)
+                } else {
+                    get_collections_root_view(&collections, root_dropdown_page)
+                }
             }
             _ => continue,
         };

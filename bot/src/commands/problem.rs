@@ -9,7 +9,7 @@ use std::time::Duration;
 #[derive(Debug, poise::Modal)]
 #[name = "Submit Number"]
 struct NumberSubmitAnswerModal {
-    /// The user's integral or decimal answer.
+    /// The user's integer or decimal answer.
     #[name = "Your answer"]
     #[placeholder = "Enter a number"]
     answer: String,

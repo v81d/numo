@@ -10,7 +10,7 @@ pub struct SkillResponse {
 }
 
 /// A collection object returned by the API.
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 pub struct CollectionResponse {
     /// The unique ID of the collection.
     pub id: u64,

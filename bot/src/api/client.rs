@@ -41,25 +41,27 @@ impl PlatformClient {
         Ok(())
     }
 
-    /// Get the list of children of a collection, or all collections.
-    pub async fn get_collections(
-        &self,
-        parent_collection_id: Option<u64>,
-    ) -> Result<Vec<CollectionResponse>, reqwest::Error> {
-        let mut request = self
-            .client
+    /// Get all available collections and their children.
+    pub async fn get_collections(&self) -> Result<Vec<CollectionResponse>, reqwest::Error> {
+        self.client
             .get(format!("{}/collections/", self.api_base_url))
-            .bearer_auth(&self.api_token);
-
-        if let Some(parent_collection_id) = parent_collection_id {
-            request = request.query(&[("parent_collection_id", parent_collection_id)]);
-        }
-
-        request
+            .bearer_auth(&self.api_token)
             .send()
             .await?
             .error_for_status()?
             .json::<Vec<CollectionResponse>>()
+            .await
+    }
+
+    /// Get a collection and its children by ID.
+    pub async fn get_collection(&self, id: u64) -> Result<CollectionResponse, reqwest::Error> {
+        self.client
+            .get(format!("{}/collections/{}/", self.api_base_url, id))
+            .bearer_auth(&self.api_token)
+            .send()
+            .await?
+            .error_for_status()?
+            .json::<CollectionResponse>()
             .await
     }
 
@@ -68,16 +70,10 @@ impl PlatformClient {
         &self,
         collection_id: Option<u64>,
     ) -> Result<ProblemResponse, reqwest::Error> {
-        let mut request = self
-            .client
+        self.client
             .get(format!("{}/problems/random/", self.api_base_url))
-            .bearer_auth(&self.api_token);
-
-        if let Some(collection_id) = collection_id {
-            request = request.query(&[("collection_id", collection_id)]);
-        }
-
-        request
+            .query(&[("collection_id", collection_id)])
+            .bearer_auth(&self.api_token)
             .send()
             .await?
             .error_for_status()?
