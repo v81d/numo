@@ -31,6 +31,7 @@ async fn sync_discord_user(ctx: Context<'_>) -> Result<bool, Error> {
             .description(
                 "Something went wrong while synchronizing your account. Please try again later or reach out for help.",
             )
+            .timestamp(serenity::Timestamp::now())
             .color(serenity::colours::branding::RED);
 
         ctx.send(poise::CreateReply::default().embed(embed).ephemeral(true))

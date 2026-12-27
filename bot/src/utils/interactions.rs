@@ -13,6 +13,7 @@ pub async fn restrict_interaction_access(
     let embed = serenity::CreateEmbed::new()
         .title("Interaction Failed")
         .description("Only the user who ran this action can interact with this menu.")
+        .timestamp(serenity::Timestamp::now())
         .color(serenity::colours::branding::RED);
 
     interaction

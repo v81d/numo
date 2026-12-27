@@ -81,6 +81,7 @@ fn get_collections_root_view(
     let embed = serenity::CreateEmbed::new()
         .title("All Collections")
         .description("Select a collection from the dropdown to view its subcollections.")
+        .timestamp(serenity::Timestamp::now())
         .footer(serenity::CreateEmbedFooter::new(format!(
             "Page {} of {}",
             dropdown_page + 1,
@@ -153,6 +154,7 @@ fn get_collections_parent_view(
             get_total_collection_problems(parent).to_string(),
             true,
         )
+        .timestamp(serenity::Timestamp::now())
         .footer(serenity::CreateEmbedFooter::new(format!(
             "Page {} of {}",
             dropdown_page + 1,
@@ -239,6 +241,7 @@ fn get_collection_child_view(
             collection.name, collection.id
         ))
         .description(description)
+        .timestamp(serenity::Timestamp::now())
         .footer(serenity::CreateEmbedFooter::new(format!(
             "Page {} of {}",
             page + 1,
@@ -279,6 +282,7 @@ pub async fn collections(
                 let embed = serenity::CreateEmbed::new()
                     .title("Error Loading Collection")
                     .description(format!("Failed to load the collection with ID `#{}`.", id))
+                    .timestamp(serenity::Timestamp::now())
                     .color(serenity::colours::branding::RED);
 
                 ctx.send(poise::CreateReply::default().embed(embed).ephemeral(true))
@@ -299,8 +303,9 @@ pub async fn collections(
 
     if collections.is_empty() && parent_collection.is_none() {
         let embed = serenity::CreateEmbed::new()
-            .title("No Collections")
-            .description("There are no available collections.")
+            .title("No Available Collections")
+            .description("There are no available collections to view.")
+            .timestamp(serenity::Timestamp::now())
             .color(serenity::colours::branding::RED);
         ctx.send(poise::CreateReply::default().embed(embed).ephemeral(true))
             .await?;

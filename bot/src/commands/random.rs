@@ -83,6 +83,7 @@ async fn handle_answer_submission(
     let embed = serenity::CreateEmbed::new()
         .title("Select Answer Type")
         .description("Please select the format of your answer to continue.")
+        .timestamp(serenity::Timestamp::now())
         .color(serenity::colours::branding::GREEN);
 
     button_interaction
