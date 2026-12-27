@@ -16,11 +16,11 @@ const EXPRESSION_MENU_OPTION_VALUE: &str = "expression";
 
 /// The answer submission modal for integer and decimal answers.
 #[derive(Debug, poise::Modal)]
-#[name = "Submit Number"]
+#[name = "Submit Integer or Decimal"]
 struct NumberSubmitAnswerModal {
     /// The user's integer or decimal answer.
-    #[name = "Your answer"]
-    #[placeholder = "Enter a number"]
+    #[name = "Your Answer"]
+    #[placeholder = "Enter an integer or decimal"]
     answer: String,
 }
 
@@ -43,7 +43,7 @@ struct FractionSubmitAnswerModal {
 #[name = "Submit Expression"]
 struct ExpressionSubmitAnswerModal {
     /// The expression of the user's answer.
-    #[name = "Your answer"]
+    #[name = "Your Answer"]
     #[placeholder = "Enter a mathematical expression"]
     expression: String,
 }
@@ -79,13 +79,17 @@ async fn handle_answer_submission(
     button_interaction: serenity::ComponentInteraction,
     author_id: serenity::UserId,
 ) -> Result<(), Error> {
-    // dropdown
+    let embed = serenity::CreateEmbed::new()
+        .title("Select Answer Type")
+        .description("Please select the format of your answer to continue.")
+        .color(serenity::colours::branding::GREEN);
+
     button_interaction
         .create_response(
             ctx.serenity_context(),
             serenity::CreateInteractionResponse::Message(
                 serenity::CreateInteractionResponseMessage::new()
-                    .content("Choose how you want to submit your answer:")
+                    .embed(embed)
                     .components(vec![create_answer_type_menu()])
                     .ephemeral(true),
             ),
