@@ -64,7 +64,7 @@ class ProblemSerializer(serializers.ModelSerializer):
         return request.build_absolute_uri(obj.rendered_statement.url)
 
     def get_options(self, obj: Problem):
-        # only return answer options for multiple-chocie questions
+        # only return answer options for multiple-choice questions
         if obj.answer_type != Problem.AnswerType.MULTIPLE_CHOICE:
             return None
 

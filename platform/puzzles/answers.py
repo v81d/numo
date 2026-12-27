@@ -1,4 +1,4 @@
-from decimal import Decimal, InvalidOperation
+from decimal import InvalidOperation
 
 from math_verify import parse, verify
 from math_verify.parser import LatexExtractionConfig
@@ -26,11 +26,7 @@ def check_expression_equivalence(submitted: str, expected: str) -> bool:
     if not gold or not answer:
         return False
 
-    return verify(
-        gold,
-        answer,
-        timeout_seconds=None,
-    )
+    return verify(gold, answer, timeout_seconds=None)
 
 
 def check_problem_answer(problem, data) -> bool:
@@ -53,38 +49,14 @@ def check_problem_answer(problem, data) -> bool:
 
     try:
         match answer_type:
-            case Problem.AnswerType.INTEGER:
-                value = data.get("value")
-                return parse_integer(value) == problem.integer_answer.value
-            case Problem.AnswerType.DECIMAL:
-                value = Decimal(str(data["value"]))
-
-                if not value.is_finite():
-                    raise ValueError
-
-                expected_answer = problem.decimal_answer
-
-                return abs(value - expected_answer.value) <= expected_answer.tolerance
-            case Problem.AnswerType.FRACTION:
-                numerator = parse_integer(data["numerator"])
-                denominator = parse_integer(data["denominator"])
-
-                if denominator == 0:
-                    raise ValueError
-
-                expected_answer = problem.fraction_answer
-
-                # cross-multiplication
-                return (
-                    numerator * expected_answer.denominator
-                    == expected_answer.numerator * denominator
-                )
             case Problem.AnswerType.EXPRESSION:
                 expression = data["value"]
-                expected = problem.expression_answer.expression
-                return check_expression_equivalence(expression, expected)
+                return any(
+                    check_expression_equivalence(expression, accepted.expression)
+                    for accepted in problem.accepted_expression_answers.all()
+                )
             case Problem.AnswerType.MULTIPLE_CHOICE:
-                option_id = data["selected_option_id"]
+                option_id = data["option_id"]
 
                 if not isinstance(option_id, int):
                     raise ValueError

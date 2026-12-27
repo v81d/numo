@@ -34,9 +34,6 @@ class Problem(models.Model):
         ordering = ["-created_at"]
 
     class AnswerType(models.TextChoices):
-        INTEGER = "integer_answer", "Integer"
-        DECIMAL = "decimal_answer", "Decimal"
-        FRACTION = "fraction_answer", "Fraction"
         EXPRESSION = "expression_answer", "Expression"
         MULTIPLE_CHOICE = "multiple_choice_answer", "Multiple-choice"
 
@@ -50,15 +47,22 @@ class Problem(models.Model):
         blank=True,
         help_text="Enter an optional short name for the problem.",
     )
+    source = models.TextField(
+        null=True,
+        blank=True,
+        help_text="Enter the problem source or author, if applicable.",
+    )
     statement = models.TextField(
         help_text="Enter the Typst source for the problem statement.",
     )
     solution = models.TextField(
         help_text="Enter the Typst source for the problem solution.",
     )
-    default_time_limit = models.PositiveIntegerField(
-        default=900,  # 15 mins
-        help_text="Enter the default time limit, in seconds, of the problem.",
+    collections = models.ManyToManyField(
+        Collection,
+        blank=True,
+        related_name="problems",
+        help_text="Select the collection(s) the problem belongs to.",
     )
     skills = models.ManyToManyField(
         Skill,
@@ -66,21 +70,14 @@ class Problem(models.Model):
         related_name="problems",
         help_text="Select the skills associated with the problem.",
     )
+    default_time_limit = models.PositiveIntegerField(
+        default=900,  # 15 mins
+        help_text="Enter the default time limit, in seconds, of the problem.",
+    )
     answer_type = models.CharField(
         max_length=30,
         choices=AnswerType.choices,
         help_text="Select the expected answer type.",
-    )
-    source = models.TextField(
-        null=True,
-        blank=True,
-        help_text="Enter the problem source or author, if applicable.",
-    )
-    collections = models.ManyToManyField(
-        Collection,
-        blank=True,
-        related_name="problems",
-        help_text="Select the collection(s) the problem belongs to.",
     )
     created_at = models.DateTimeField(
         auto_now_add=True,
@@ -133,110 +130,50 @@ class Problem(models.Model):
                 }
             )
 
-        if not hasattr(self, self.answer_type):
-            raise ValidationError(
-                f"This problem requires an answer of type {self.answer_type}."
-            )
-
-        if self.answer_type == self.AnswerType.MULTIPLE_CHOICE:
-            if AnswerOption.objects.filter(problem=self).count() < 2:
-                raise ValidationError(
-                    "Multiple choice problems must have at least two options."
-                )
+        match self.answer_type:
+            case self.AnswerType.EXPRESSION:
+                if not AcceptedExpressionAnswer.objects.filter(problem=self).exists():
+                    raise ValidationError(
+                        "Expression problems must have at least one accepted expression."
+                    )
+            case self.AnswerType.MULTIPLE_CHOICE:
+                if AnswerOption.objects.filter(problem=self).count() < 2:
+                    raise ValidationError(
+                        "Multiple-choice problems must have at least two options."
+                    )
 
     def __str__(self):
-        return self.title or (f"Problem {self.pk}" if self.pk else "New problem")
+        return self.title or (f"Problem {self.pk}" if self.pk else "New Problem")
 
 
-class IntegerAnswer(models.Model):
-    problem = models.OneToOneField(
+class AcceptedExpressionAnswer(models.Model):
+    """
+    An answer form of a LaTeX mathematical expression.
+
+    A mathematical expression can also be an integer, decimal, fractions, and
+    more. The answer checking system evaluates it as a LaTeX expression.
+    Luckily, this does not complicate the submission of trivial values like
+    `24`, `1/4`, `x + y`, etc. Such expressions will still be processed when
+    written normally.
+
+    Due to the versatility of questions accepting answers in the form of
+    mathematical expressions, it is best to accept multiple possible answers,
+    hence this model.
+    """
+
+    problem = models.ForeignKey(
         Problem,
         on_delete=models.CASCADE,
-        related_name="integer_answer",
+        related_name="accepted_expression_answers",
         help_text="Select the problem this answer belongs to.",
     )
-    value = models.BigIntegerField(
-        help_text="Enter the expected integer answer.",
+    expression = models.CharField(
+        max_length=512,
+        help_text="Enter the LaTeX source of an accepted mathematical expression for this answer set.",
     )
 
     def __str__(self):
-        return f"Integer answer for {self.problem}"
-
-
-class DecimalAnswer(models.Model):
-    problem = models.OneToOneField(
-        Problem,
-        on_delete=models.CASCADE,
-        related_name="decimal_answer",
-        help_text="Select the problem this answer belongs to.",
-    )
-    value = models.DecimalField(
-        max_digits=30,
-        decimal_places=15,
-        help_text="Enter the expected decimal answer.",
-    )
-    tolerance = models.DecimalField(
-        max_digits=30,
-        decimal_places=15,
-        default=0,
-        help_text="Enter the accepted absolute error tolerance. Must be nonnegative.",
-    )
-
-    def clean(self):
-        super().clean()
-
-        if self.tolerance is not None and self.tolerance < 0:
-            raise ValidationError(
-                {
-                    "tolerance": "Tolerance cannot be negative.",
-                }
-            )
-
-    def __str__(self):
-        return f"Decimal answer for {self.problem}"
-
-
-class FractionAnswer(models.Model):
-    problem = models.OneToOneField(
-        Problem,
-        on_delete=models.CASCADE,
-        related_name="fraction_answer",
-        help_text="Select the problem this answer belongs to.",
-    )
-    numerator = models.BigIntegerField(
-        help_text="Enter the numerator of the expected fraction.",
-    )
-    denominator = models.BigIntegerField(
-        help_text="Enter the nonzero denominator of the expected fraction.",
-    )
-
-    def clean(self):
-        super().clean()
-
-        if self.denominator == 0:
-            raise ValidationError(
-                {
-                    "denominator": "The denominator cannot be zero.",
-                }
-            )
-
-    def __str__(self):
-        return f"Fraction answer for {self.problem}"
-
-
-class ExpressionAnswer(models.Model):
-    problem = models.OneToOneField(
-        Problem,
-        on_delete=models.CASCADE,
-        related_name="expression_answer",
-        help_text="Select the problem this answer belongs to.",
-    )
-    expression = models.TextField(
-        help_text="Enter the expected mathematical expression.",
-    )
-
-    def __str__(self):
-        return f"Expression answer for {self.problem}"
+        return self.expression
 
 
 class MultipleChoiceAnswer(models.Model):

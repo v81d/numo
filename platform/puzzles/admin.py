@@ -3,40 +3,18 @@ from django.contrib import admin, messages
 from puzzles.rendering import render_problem_images
 
 from .models import (
+    AcceptedExpressionAnswer,
     AnswerOption,
     Collection,
-    DecimalAnswer,
-    ExpressionAnswer,
-    FractionAnswer,
-    IntegerAnswer,
     MultipleChoiceAnswer,
     Problem,
     Skill,
 )
 
 
-class IntegerAnswerInline(admin.StackedInline):
-    model = IntegerAnswer
-    extra = 0
-    max_num = 1
-
-
-class DecimalAnswerInline(admin.StackedInline):
-    model = DecimalAnswer
-    extra = 0
-    max_num = 1
-
-
-class FractionAnswerInline(admin.StackedInline):
-    model = FractionAnswer
-    extra = 0
-    max_num = 1
-
-
-class ExpressionAnswerInline(admin.StackedInline):
-    model = ExpressionAnswer
-    extra = 0
-    max_num = 1
+class AcceptedExpressionAnswerInline(admin.TabularInline):
+    model = AcceptedExpressionAnswer
+    extra = 1
 
 
 class MultipleChoiceAnswerInline(admin.StackedInline):
@@ -81,6 +59,7 @@ class ProblemAdmin(admin.ModelAdmin):
     list_filter = ("active", "answer_type", "skills")
     search_fields = ("title", "statement")
     ordering = ("-created_at",)
+    exclude = ("created_at", "updated_at")
 
     def get_queryset(self, request):
         queryset = super().get_queryset(request)
@@ -100,10 +79,7 @@ class ProblemAdmin(admin.ModelAdmin):
             return []
 
         inline_mapping = {
-            Problem.AnswerType.INTEGER: [IntegerAnswerInline],
-            Problem.AnswerType.DECIMAL: [DecimalAnswerInline],
-            Problem.AnswerType.FRACTION: [FractionAnswerInline],
-            Problem.AnswerType.EXPRESSION: [ExpressionAnswerInline],
+            Problem.AnswerType.EXPRESSION: [AcceptedExpressionAnswerInline],
             Problem.AnswerType.MULTIPLE_CHOICE: [
                 MultipleChoiceAnswerInline,
                 AnswerOptionInline,
