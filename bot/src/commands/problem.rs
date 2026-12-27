@@ -5,6 +5,13 @@ use crate::{
 use poise::serenity_prelude as serenity;
 use std::time::Duration;
 
+const SELECT_ANSWER_TYPE_INTERACTION_ID: &str = "select_answer_type";
+const SUBMIT_MULTIPLE_CHOICE_ANSWER_INTERACTION_ID: &str = "submit_multiple_choice_answer";
+
+const NUMBER_MENU_OPTION_VALUE: &str = "number";
+const FRACTION_MENU_OPTION_VALUE: &str = "fraction";
+const EXPRESSION_MENU_OPTION_VALUE: &str = "expression";
+
 /// The answer submission modal for integer and decimal answers.
 #[derive(Debug, poise::Modal)]
 #[name = "Submit Number"]
@@ -43,13 +50,18 @@ struct ExpressionSubmitAnswerModal {
 fn create_answer_type_menu() -> serenity::CreateActionRow {
     serenity::CreateActionRow::SelectMenu(
         serenity::CreateSelectMenu::new(
-            "select_answer_type",
+            SELECT_ANSWER_TYPE_INTERACTION_ID,
             serenity::CreateSelectMenuKind::String {
                 options: vec![
-                    serenity::CreateSelectMenuOption::new("Integer", "integer"),
-                    serenity::CreateSelectMenuOption::new("Decimal", "decimal"),
-                    serenity::CreateSelectMenuOption::new("Fraction", "fraction"),
-                    serenity::CreateSelectMenuOption::new("Expression", "expression"),
+                    serenity::CreateSelectMenuOption::new(
+                        "Integer or Decimal",
+                        NUMBER_MENU_OPTION_VALUE,
+                    ),
+                    serenity::CreateSelectMenuOption::new("Fraction", FRACTION_MENU_OPTION_VALUE),
+                    serenity::CreateSelectMenuOption::new(
+                        "Expression",
+                        EXPRESSION_MENU_OPTION_VALUE,
+                    ),
                 ],
             },
         )
@@ -81,7 +93,8 @@ async fn handle_answer_submission(
     // wait for the user to choose an answer type
     let Some(interaction) = serenity::ComponentInteractionCollector::new(ctx.serenity_context())
         .filter(move |interaction| {
-            interaction.data.custom_id == "select_answer_type" && interaction.user.id == author_id
+            interaction.data.custom_id == SELECT_ANSWER_TYPE_INTERACTION_ID
+                && interaction.user.id == author_id
         })
         .timeout(Duration::from_secs(300))
         .await
@@ -105,7 +118,7 @@ async fn handle_answer_submission(
     tokio::spawn(async move {
         let result: Result<(), Error> = async {
             match answer_type.as_str() {
-                "integer" | "decimal" => {
+                NUMBER_MENU_OPTION_VALUE => {
                     let submission =
                         poise::execute_modal_on_component_interaction::<NumberSubmitAnswerModal>(
                             &serenity_ctx,
@@ -119,7 +132,7 @@ async fn handle_answer_submission(
                         // TODO: validate user answer
                     }
                 }
-                "fraction" => {
+                FRACTION_MENU_OPTION_VALUE => {
                     let submission =
                         poise::execute_modal_on_component_interaction::<FractionSubmitAnswerModal>(
                             &serenity_ctx,
@@ -133,7 +146,7 @@ async fn handle_answer_submission(
                         // TODO: validate user answer
                     }
                 }
-                "expression" => {
+                EXPRESSION_MENU_OPTION_VALUE => {
                     let submission = poise::execute_modal_on_component_interaction::<
                         ExpressionSubmitAnswerModal,
                     >(
@@ -255,7 +268,7 @@ pub async fn random(
         // we only need to include the options menu
         vec![serenity::CreateActionRow::SelectMenu(
             serenity::CreateSelectMenu::new(
-                "submit_multiple_choice_answer",
+                SUBMIT_MULTIPLE_CHOICE_ANSWER_INTERACTION_ID,
                 serenity::CreateSelectMenuKind::String { options },
             )
             .placeholder("Select an answer choice")
@@ -280,28 +293,23 @@ pub async fn random(
     .await?;
 
     // wait for the user to interact with the problem
-    let author_id = ctx.author().id; // NOTE: this is to check if the interacting user is the
-    // original requester
+    let author_id = ctx.author().id; // NOTE: this is to check if the interacting user is the original requester
 
-    if problem.options.is_some() {
-        // wait for the multiple-choice selection
-        if let Some(interaction) =
+    // wait for the multiple-choice selection
+    if problem.options.is_some()
+        && let Some(interaction) =
             serenity::ComponentInteractionCollector::new(ctx.serenity_context())
                 .filter(move |interaction| {
-                    interaction.data.custom_id == "submit_multiple_choice_answer"
+                    interaction.data.custom_id == SUBMIT_MULTIPLE_CHOICE_ANSWER_INTERACTION_ID
                         && interaction.user.id == author_id
                 })
                 .timeout(Duration::from_secs(3600)) // 1 hr
                 .await
-        {
-            if let serenity::ComponentInteractionDataKind::StringSelect { values } =
-                &interaction.data.kind
-            {
-                if let Some(answer) = values.first() {
-                    // TODO: validate user selection
-                }
-            }
-        }
+        && let serenity::ComponentInteractionDataKind::StringSelect { values } =
+            &interaction.data.kind
+        && let Some(answer) = values.first()
+    {
+        // TODO: validate user selection
     } else {
         // wait for user to press the button
         loop {
