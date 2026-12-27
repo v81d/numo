@@ -58,8 +58,6 @@ class Problem(models.Model):
     )
     default_time_limit = models.PositiveIntegerField(
         default=900,  # 15 mins
-        null=True,
-        blank=True,
         help_text="Enter the default time limit, in seconds, of the problem.",
     )
     skills = models.ManyToManyField(
