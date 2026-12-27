@@ -3,30 +3,40 @@ from decimal import InvalidOperation
 from math_verify import parse, verify
 from math_verify.parser import LatexExtractionConfig
 from rest_framework.exceptions import ParseError
+from wrapt_timeout_decorator import timeout
 
 from .models import Problem
 
 
-def check_expression_equivalence(submitted: str, expected: str) -> bool:
-    gold = parse(
-        f"\\({expected}\\)",
-        extraction_config=[LatexExtractionConfig()],
-        extraction_mode="any_match",
-        fallback_mode="no_fallback",
-        parsing_timeout=None,
-    )
-    answer = parse(
-        f"\\({submitted}\\)",
-        extraction_config=[LatexExtractionConfig()],
-        extraction_mode="any_match",
-        fallback_mode="no_fallback",
-        parsing_timeout=None,
-    )
+@timeout(10, use_signals=False)
+def compare_expressions(
+    submitted_expression: str, expected_expressions: list[str]
+) -> bool:
+    def _compare_expression(expected_expression: str) -> bool:
+        gold = parse(
+            f"\\({expected_expression}\\)",
+            extraction_config=[LatexExtractionConfig()],
+            extraction_mode="any_match",
+            fallback_mode="no_fallback",
+            parsing_timeout=5,
+        )
+        answer = parse(
+            f"\\({submitted_expression}\\)",
+            extraction_config=[LatexExtractionConfig()],
+            extraction_mode="any_match",
+            fallback_mode="no_fallback",
+            parsing_timeout=5,
+        )
 
-    if not gold or not answer:
-        return False
+        if not gold or not answer:
+            return False
 
-    return verify(gold, answer, timeout_seconds=None)
+        return verify(gold, answer, timeout_seconds=3)
+
+    return any(
+        _compare_expression(expected_expression)
+        for expected_expression in expected_expressions
+    )
 
 
 def check_problem_answer(problem, data) -> bool:
@@ -51,10 +61,12 @@ def check_problem_answer(problem, data) -> bool:
         match answer_type:
             case Problem.AnswerType.EXPRESSION:
                 expression = data["value"]
-                return any(
-                    check_expression_equivalence(expression, accepted.expression)
-                    for accepted in problem.accepted_expression_answers.all()
+                expected_expressions = list(
+                    problem.accepted_expression_answers.values_list(
+                        "expression", flat=True
+                    )
                 )
+                return compare_expressions(expression, expected_expressions)
             case Problem.AnswerType.MULTIPLE_CHOICE:
                 option_id = data["option_id"]
 
@@ -66,5 +78,9 @@ def check_problem_answer(problem, data) -> bool:
         raise ParseError("Some or all of the required answer fields are missing.")
     except (ValueError, TypeError, InvalidOperation):
         raise ParseError("The answer contains a formatting mismatch.")
+    except TimeoutError:
+        raise ParseError(
+            "The expression could not be checked within a reasonable amount of time."
+        )
 
     raise ParseError("The answer type is not supported.")
