@@ -1,4 +1,4 @@
-from rest_framework import generics
+from rest_framework import viewsets
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -56,24 +56,10 @@ class DiscordUserSyncView(APIView):
         )
 
 
-class CollectionListView(generics.ListAPIView):
+class CollectionViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [IsBot]
     serializer_class = CollectionSerializer
-
-    def get_queryset(self):
-        parent_collection_id = self.request.query_params.get("parent_collection_id")
-
-        if parent_collection_id:
-            parent_collection = Collection.objects.filter(
-                pk=parent_collection_id
-            ).first()
-
-            if parent_collection is None:
-                raise NotFound("Parent collection not found.")
-
-            return Collection.objects.filter(pk=parent_collection.pk)
-
-        return Collection.objects.filter(parents__isnull=True).distinct()
+    queryset = Collection.objects.all()
 
 
 class RandomProblemView(APIView):
