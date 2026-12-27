@@ -1,6 +1,7 @@
 use crate::{
     api::ProblemResponse,
     bot::{Context, Error},
+    utils::interactions::restrict_interaction_access,
 };
 use poise::serenity_prelude as serenity;
 use std::time::Duration;
@@ -294,25 +295,32 @@ pub async fn random(
     if problem.options.is_some()
         && let Some(interaction) =
             serenity::ComponentInteractionCollector::new(ctx.serenity_context())
-                .filter(move |interaction| {
+                .filter(|interaction| {
                     interaction.data.custom_id == SUBMIT_MULTIPLE_CHOICE_ANSWER_INTERACTION_ID
-                        && interaction.user.id == author_id
                 })
                 .timeout(Duration::from_secs(3600)) // 1 hr
                 .await
-        && let serenity::ComponentInteractionDataKind::StringSelect { values } =
-            &interaction.data.kind
-        && let Some(answer) = values.first()
     {
-        // TODO: validate user selection
+        // TODO: have to decide whether other users should be allowed to solve a user's requested
+        // problem
+        // if so we have to add:
+        // if !restrict_interaction_access(ctx, &interaction).await? {
+        //     return Ok(());
+        // }
+
+        if let serenity::ComponentInteractionDataKind::StringSelect { values } =
+            &interaction.data.kind
+            && let Some(answer) = values.first()
+        {
+            // TODO: validate user selection
+        }
     } else {
         // wait for user to press the button
         loop {
             let Some(interaction) =
                 serenity::ComponentInteractionCollector::new(ctx.serenity_context())
-                    .filter(move |interaction| {
+                    .filter(|interaction| {
                         interaction.data.custom_id == SUBMIT_ANSWER_INTERACTION_ID
-                            && interaction.user.id == author_id
                     })
                     .timeout(Duration::from_secs(3600))
                     .await

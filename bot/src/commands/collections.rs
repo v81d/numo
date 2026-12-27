@@ -3,7 +3,7 @@ use poise::serenity_prelude as serenity;
 use crate::{
     api::CollectionResponse,
     bot::{Context, Error},
-    utils::string::truncate,
+    utils::{interactions::restrict_interaction_access, string::truncate},
 };
 
 const MAX_SELECT_MENU_ITEMS: usize = 25; // 25 rows per dropdown on Discord
@@ -318,9 +318,12 @@ pub async fn collections(
 
     while let Some(interaction) = serenity::ComponentInteractionCollector::new(serenity_ctx)
         .message_id(message.id)
-        .author_id(ctx.author().id)
         .await
     {
+        if !restrict_interaction_access(ctx, &interaction).await? {
+            continue;
+        }
+
         let custom_id = interaction.data.custom_id.as_str();
 
         let (embed, components) = match custom_id {
