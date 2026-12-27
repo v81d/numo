@@ -56,6 +56,12 @@ class Problem(models.Model):
     solution = models.TextField(
         help_text="Enter the Typst source for the problem solution.",
     )
+    default_time_limit = models.PositiveIntegerField(
+        default=900,  # 15 mins
+        null=True,
+        blank=True,
+        help_text="Enter the default time limit, in seconds, of the problem.",
+    )
     skills = models.ManyToManyField(
         Skill,
         blank=True,

@@ -46,6 +46,7 @@ class ProblemSerializer(serializers.ModelSerializer):
             "id",
             "title",
             "statement",
+            "default_time_limit",
             "skills",
             "source",
             "collections",
