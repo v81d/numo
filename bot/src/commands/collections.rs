@@ -165,14 +165,14 @@ fn get_collection_child_pages(collection: &CollectionResponse) -> Vec<String> {
             )];
         } else {
             return vec![format!(
-                "This collection has **{} problem(s)** but no subcollections.",
+                "This collection has **{} distinct problem(s)** but no subcollections.",
                 problems
             )];
         }
     }
 
     let metadata = format!(
-        "This collection has **{} problem(s)** across **{} subcollection(s)**.",
+        "This collection has **{} distinct problem(s)** across itself and **{} subcollection(s)**.",
         problems,
         collection.children.len()
     );
@@ -183,10 +183,14 @@ fn get_collection_child_pages(collection: &CollectionResponse) -> Vec<String> {
     for child in &collection.children {
         let name = truncate(&child.name, 120);
         let entry = format!(
-            "\n\n┌ **{name}** (`#{}`)\n\
-             └ {} problem(s), {} subcollection(s)",
+            concat!(
+                "\n\n",
+                "- **{}** (`#{}`)\n",
+                "  - {} problem(s), {} subcollection(s)",
+            ),
+            name,
             child.id,
-            problems,
+            get_total_collection_problems(child),
             child.children.len(),
         );
 
