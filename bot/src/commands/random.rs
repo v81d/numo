@@ -4,7 +4,7 @@ use crate::{
     utils::interactions::restrict_interaction_access,
 };
 use poise::serenity_prelude as serenity;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const SELECT_ANSWER_TYPE_INTERACTION_ID: &str = "select_answer_type";
 const SUBMIT_ANSWER_INTERACTION_ID: &str = "submit_answer";
@@ -78,6 +78,7 @@ async fn handle_answer_submission(
     ctx: Context<'_>,
     button_interaction: serenity::ComponentInteraction,
     author_id: serenity::UserId,
+    problem_deadline: tokio::time::Instant,
 ) -> Result<(), Error> {
     let embed = serenity::CreateEmbed::new()
         .title("Select Answer Type")
@@ -96,15 +97,19 @@ async fn handle_answer_submission(
         )
         .await?;
 
+    // calculate time remaining
+    let Some(time_left) = problem_deadline.checked_duration_since(tokio::time::Instant::now())
+    else {
+        return Ok(());
+    };
+
     // wait for the user to choose an answer type
     let Some(interaction) = serenity::ComponentInteractionCollector::new(ctx.serenity_context())
-        .filter(move |interaction| {
-            interaction.data.custom_id == SELECT_ANSWER_TYPE_INTERACTION_ID
-                && interaction.user.id == author_id
-        })
-        .timeout(Duration::from_secs(300))
+        .filter(move |interaction| interaction.data.custom_id == SELECT_ANSWER_TYPE_INTERACTION_ID)
+        .timeout(time_left)
         .await
     else {
+        // NOTE: also authenticate user here
         return Ok(());
     };
 
@@ -123,30 +128,32 @@ async fn handle_answer_submission(
 
     tokio::spawn(async move {
         let result: Result<(), Error> = async {
+            let Some(time_left) =
+                problem_deadline.checked_duration_since(tokio::time::Instant::now())
+            else {
+                return Ok(());
+            };
+
             match answer_type.as_str() {
                 NUMBER_MENU_OPTION_VALUE => {
-                    let submission =
-                        poise::execute_modal_on_component_interaction::<NumberSubmitAnswerModal>(
-                            &serenity_ctx,
-                            interaction,
-                            None,
-                            Some(Duration::from_secs(300)),
-                        )
-                        .await?;
+                    let submission = poise::execute_modal_on_component_interaction::<
+                        NumberSubmitAnswerModal,
+                    >(
+                        &serenity_ctx, interaction, None, Some(time_left)
+                    )
+                    .await?;
 
                     if let Some(submission) = submission {
                         // TODO: validate user answer
                     }
                 }
                 FRACTION_MENU_OPTION_VALUE => {
-                    let submission =
-                        poise::execute_modal_on_component_interaction::<FractionSubmitAnswerModal>(
-                            &serenity_ctx,
-                            interaction,
-                            None,
-                            Some(Duration::from_secs(300)),
-                        )
-                        .await?;
+                    let submission = poise::execute_modal_on_component_interaction::<
+                        FractionSubmitAnswerModal,
+                    >(
+                        &serenity_ctx, interaction, None, Some(time_left)
+                    )
+                    .await?;
 
                     if let Some(submission) = submission {
                         // TODO: validate user answer
@@ -156,10 +163,7 @@ async fn handle_answer_submission(
                     let submission = poise::execute_modal_on_component_interaction::<
                         ExpressionSubmitAnswerModal,
                     >(
-                        &serenity_ctx,
-                        interaction,
-                        None,
-                        Some(Duration::from_secs(300)),
+                        &serenity_ctx, interaction, None, Some(time_left)
                     )
                     .await?;
 
@@ -206,6 +210,13 @@ pub async fn random(
         .await?;
     let attachment = serenity::CreateAttachment::bytes(image, "problem.png");
 
+    let deadline_timestamp =
+        SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs() + problem.default_time_limit;
+
+    // enforces the limit
+    let deadline_instant =
+        tokio::time::Instant::now() + Duration::from_secs(problem.default_time_limit);
+
     // create embed with all the problem info
     let mut embed = serenity::CreateEmbed::new()
         .title(
@@ -215,6 +226,7 @@ pub async fn random(
                 .unwrap_or(format!("Problem `#{}`", problem.id)),
         )
         .description("A wild puzzle has appeared! Let's test your skills.")
+        .field("Deadline", format!("<t:{deadline_timestamp}:R>"), true)
         .timestamp(serenity::Timestamp::now())
         .color(serenity::colours::branding::YELLOW)
         .image("attachment://problem.png");
@@ -284,25 +296,28 @@ pub async fn random(
         ])]
     };
 
-    ctx.send(
-        poise::CreateReply::default()
-            .embed(embed)
-            .attachment(attachment)
-            .components(components),
-    )
-    .await?;
+    let problem_message = ctx
+        .send(
+            poise::CreateReply::default()
+                .embed(embed.clone())
+                .attachment(attachment.clone())
+                .components(components),
+        )
+        .await?;
 
     // wait for the user to interact with the problem
     let author_id = ctx.author().id; // NOTE: this is to check if the interacting user is the original requester
 
     // wait for the multiple-choice selection
     if problem.options.is_some()
+        && let Some(time_left) =
+            deadline_instant.checked_duration_since(tokio::time::Instant::now())
         && let Some(interaction) =
             serenity::ComponentInteractionCollector::new(ctx.serenity_context())
                 .filter(|interaction| {
                     interaction.data.custom_id == SUBMIT_MULTIPLE_CHOICE_ANSWER_INTERACTION_ID
                 })
-                .timeout(Duration::from_secs(3600)) // 1 hr
+                .timeout(time_left)
                 .await
     {
         // TODO: have to decide whether other users should be allowed to solve a user's requested
@@ -320,21 +335,37 @@ pub async fn random(
         }
     } else {
         // wait for user to press the button
-        loop {
+        while let Some(time_left) =
+            deadline_instant.checked_duration_since(tokio::time::Instant::now())
+        {
             let Some(interaction) =
                 serenity::ComponentInteractionCollector::new(ctx.serenity_context())
                     .filter(|interaction| {
                         interaction.data.custom_id == SUBMIT_ANSWER_INTERACTION_ID
                     })
-                    .timeout(Duration::from_secs(3600))
+                    .timeout(time_left)
                     .await
             else {
                 break;
             };
 
-            handle_answer_submission(ctx, interaction, author_id).await?;
+            handle_answer_submission(ctx, interaction, author_id, deadline_instant).await?;
         }
     }
+
+    embed = embed
+        .description("Time's up! This problem is now closed.")
+        .color(serenity::colours::branding::RED);
+
+    problem_message
+        .edit(
+            ctx,
+            poise::CreateReply::default()
+                .embed(embed)
+                .attachment(attachment)
+                .components(vec![]),
+        )
+        .await?;
 
     Ok(())
 }
