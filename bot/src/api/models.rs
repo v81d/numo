@@ -44,6 +44,8 @@ pub struct ProblemResponse {
     pub skills: Vec<SkillResponse>,
     /// The source or author of the problem, if applicable.
     pub source: Option<String>,
+    /// The collections the problem belongs to.
+    pub collections: Vec<CollectionResponse>,
     /// The options provided with the problem (only applicable to multiple-choice questions).
     pub options: Option<Vec<ProblemOptionResponse>>,
 }

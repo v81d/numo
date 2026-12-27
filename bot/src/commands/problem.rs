@@ -206,6 +206,20 @@ pub async fn random(
         .color(serenity::colours::branding::YELLOW)
         .image("attachment://problem.png");
 
+    // add the collections
+    if !problem.skills.is_empty() {
+        embed = embed.field(
+            "Collections",
+            problem
+                .collections
+                .iter()
+                .map(|collection| collection.name.as_str())
+                .collect::<Vec<_>>()
+                .join(", "),
+            true,
+        )
+    }
+
     // add the skills
     if !problem.skills.is_empty() {
         embed = embed.field(
@@ -216,7 +230,7 @@ pub async fn random(
                 .map(|skill| skill.name.as_str())
                 .collect::<Vec<_>>()
                 .join(", "),
-            false,
+            true,
         );
     }
 
@@ -267,7 +281,7 @@ pub async fn random(
 
     // wait for the user to interact with the problem
     let author_id = ctx.author().id; // NOTE: this is to check if the interacting user is the
-                                     // original requester
+    // original requester
 
     if problem.options.is_some() {
         // wait for the multiple-choice selection
