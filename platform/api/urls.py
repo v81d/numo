@@ -1,13 +1,17 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from .views import CollectionViewSet, DiscordUserSyncView, RandomProblemView
+from .views import (
+    CollectionViewSet,
+    DiscordUserSyncView,
+    ProblemViewSet,
+)
 
 router = DefaultRouter()
 router.register("collections", CollectionViewSet)
+router.register("problems", ProblemViewSet)
 
 urlpatterns = [
     path("", include(router.urls)),
-    path("problems/random/", RandomProblemView.as_view()),
     path("discord-users/sync/", DiscordUserSyncView.as_view()),
 ]

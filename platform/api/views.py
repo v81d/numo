@@ -1,9 +1,11 @@
 from rest_framework import viewsets
+from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.models import DiscordUser
+from puzzles.answers import check_problem_answer
 from puzzles.models import Collection, Problem
 
 from .permissions import IsBot
@@ -62,21 +64,24 @@ class CollectionViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Collection.objects.all()
 
 
-class RandomProblemView(APIView):
+class ProblemViewSet(viewsets.ReadOnlyModelViewSet):
+    authentication_classes = []
     permission_classes = [IsBot]
+    serializer_class = ProblemSerializer
+    queryset = Problem.objects.filter(active=True)
 
-    def get(self, request):
+    @action(detail=False, methods=["get"])
+    def random(self, request):
         collection_id = request.query_params.get("collection_id")
 
-        # get all active problems
-        problems = Problem.objects.filter(active=True)
+        problems = self.get_queryset()
 
         if collection_id:
             collection = Collection.objects.filter(pk=collection_id).first()
-            if collection is None:
-                raise NotFound("Collection not found.")
 
-            # include child collections
+            if collection is None:
+                raise NotFound("The collection does not exist.")
+
             collection_ids = get_descendant_collection_ids(collection)
             collection_ids.add(collection.pk)
 
@@ -85,13 +90,14 @@ class RandomProblemView(APIView):
         problem = problems.order_by("?").first()
 
         if problem is None:
-            # INFO: https://www.django-rest-framework.org/api-guide/exceptions
-            # use "detail" for error messages
             raise NotFound("No active problems available.")
 
-        serializer = ProblemSerializer(
-            problem,
-            context={"request": request},
-        )
+        serializer = self.get_serializer(problem)
 
         return Response(serializer.data)
+
+    @action(detail=True, methods=["post"])
+    def submit(self, request, pk=None):
+        problem = self.get_object()
+        is_correct = check_problem_answer(problem, request.data)
+        return Response({"is_correct": is_correct})

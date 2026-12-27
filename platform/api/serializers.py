@@ -30,7 +30,7 @@ class CollectionSerializer(serializers.ModelSerializer):
 class AnswerOptionSerializer(serializers.ModelSerializer):
     class Meta:  # pyright: ignore[reportIncompatibleVariableOverride]
         model = AnswerOption
-        fields = ["label", "text"]
+        fields = ["id", "label", "text"]
 
 
 class ProblemSerializer(serializers.ModelSerializer):
