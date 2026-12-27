@@ -41,6 +41,7 @@ def get_descendant_collection_ids(collection):
 
 class DiscordUserSyncView(APIView):
     permission_classes = [IsBot]
+    throttle_scope = "api"
 
     def post(self, request):
         discord_user_id = request.data["discord_user_id"]
@@ -62,6 +63,7 @@ class CollectionViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [IsBot]
     serializer_class = CollectionSerializer
     queryset = Collection.objects.all()
+    throttle_scope = "api"
 
 
 class ProblemViewSet(viewsets.ReadOnlyModelViewSet):
@@ -69,6 +71,7 @@ class ProblemViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [IsBot]
     serializer_class = ProblemSerializer
     queryset = Problem.objects.filter(active=True)
+    throttle_scope = "api"
 
     @action(detail=False, methods=["get"])
     def random(self, request):
@@ -96,7 +99,7 @@ class ProblemViewSet(viewsets.ReadOnlyModelViewSet):
 
         return Response(serializer.data)
 
-    @action(detail=True, methods=["post"])
+    @action(detail=True, methods=["post"], throttle_scope="problem_submit")
     def submit(self, request, pk=None):
         problem = self.get_object()
         is_correct = check_problem_answer(problem, request.data)

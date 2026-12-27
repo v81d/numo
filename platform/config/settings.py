@@ -150,3 +150,17 @@ MAILERS = {
         "BACKEND": "django.core.mail.backends.console.EmailBackend",
     },
 }
+
+
+# Django REST Framework
+
+REST_FRAMEWORK = {
+    "DEFAULT_THROTTLE_CLASSES": [
+        "api.throttles.DiscordUserScopedRateThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        "api": "120/min",
+        "problem_submit": "5/min",
+    },
+    "EXCEPTION_HANDLER": "api.exceptions.custom_exception_handler",
+}
