@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use poise::serenity_prelude as serenity;
 
 use crate::{
@@ -17,12 +19,18 @@ const CHILD_NEXT_INTERACTION_ID: &str = "collections_child_next";
 const RETURN_TO_ROOT_INTERACTION_ID: &str = "collections_return_to_root";
 
 fn get_total_collection_problems(collection: &CollectionResponse) -> usize {
-    collection.problem_ids.len()
-        + collection
+    fn collect_problem_ids(collection: &CollectionResponse, problem_ids: &mut HashSet<u64>) {
+        problem_ids.extend(collection.problem_ids.iter());
+        collection
             .children
             .iter()
-            .map(get_total_collection_problems)
-            .sum::<usize>()
+            .for_each(|child| collect_problem_ids(child, problem_ids));
+    }
+
+    let mut problem_ids = HashSet::new();
+    collect_problem_ids(collection, &mut problem_ids);
+
+    problem_ids.len()
 }
 
 fn get_collections_root_view(
