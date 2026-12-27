@@ -40,6 +40,8 @@ pub struct ProblemResponse {
     pub title: Option<String>,
     /// The problem statement.
     pub statement: String,
+    /// The default time limit, in seconds, of the problem.
+    pub default_time_limit: u64,
     /// The skills associated with the problem.
     pub skills: Vec<SkillResponse>,
     /// The source or author of the problem, if applicable.
