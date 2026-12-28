@@ -19,6 +19,71 @@ struct SubmitExpressionAnswerModal {
     expression: String,
 }
 
+/// Collect a multiple-choice answer from a user's interaction data.
+///
+/// # Returns
+///
+/// Returns the user's selected multiple-choice answer ID, if one exists.
+///
+/// # Errors
+///
+/// Can return an `Error` if the user's selection value could not be parsed into a `u64`.
+fn collect_multiple_choice_answer(
+    interaction: &serenity::ComponentInteraction,
+) -> Result<Option<u64>, Error> {
+    let serenity::ComponentInteractionDataKind::StringSelect { values } = &interaction.data.kind
+    else {
+        return Ok(None);
+    };
+
+    let Some(selection) = values.first() else {
+        return Ok(None);
+    };
+
+    Ok(Some(selection.parse()?))
+}
+
+/// Display a modal and collect an expression answer from a user's interaction.
+///
+/// # Returns
+///
+/// Returns the user's answer data as a `SubmitExpressionAnswerModal` along with the
+/// `ModalInteraction`, if the user submitted their answer on time.
+///
+/// # Errors
+///
+/// Can return an `Error` if the modal could not be created for some reason, or if the data parsing
+/// failed.
+async fn collect_expression_answer(
+    ctx: &serenity::Context,
+    interaction: &serenity::ComponentInteraction,
+    deadline: tokio::time::Instant,
+) -> Result<Option<(SubmitExpressionAnswerModal, serenity::ModalInteraction)>, Error> {
+    let modal_custom_id = interaction.id.to_string();
+    let user_id = interaction.user.id;
+
+    interaction
+        .create_response(
+            ctx,
+            <SubmitExpressionAnswerModal as poise::Modal>::create(None, modal_custom_id.clone()),
+        )
+        .await?;
+
+    let Some(modal_interaction) = serenity::ModalInteractionCollector::new(ctx)
+        .filter(move |modal| modal.data.custom_id == modal_custom_id && modal.user.id == user_id)
+        .timeout(deadline.saturating_duration_since(tokio::time::Instant::now()))
+        .await
+    else {
+        return Ok(None); // too late!
+    };
+
+    let answer_data =
+        <SubmitExpressionAnswerModal as poise::Modal>::parse(modal_interaction.data.clone())
+            .map_err(serenity::Error::Other)?;
+
+    Ok(Some((answer_data, modal_interaction)))
+}
+
 fn build_base_problem_embed(
     problem: &ProblemResponse,
     is_collaborative: bool,
@@ -67,6 +132,14 @@ fn build_base_problem_embed(
     }
 
     embed
+}
+
+fn build_incorrect_answer_embed() -> serenity::CreateEmbed {
+    serenity::CreateEmbed::new()
+        .title("Incorrect Answer")
+        .description("Oops, not quite. Take another look and try again!")
+        .timestamp(serenity::Timestamp::now())
+        .color(serenity::colours::branding::RED)
 }
 
 /// Draw a random problem and test your skills.
@@ -204,7 +277,6 @@ pub async fn random(
         )
         .await?;
 
-    // wait for the multiple-choice selection
     if problem.options.is_some() {
         while let Some(time_left) =
             deadline_instant.checked_duration_since(tokio::time::Instant::now())
@@ -220,24 +292,48 @@ pub async fn random(
                 break; // deadline reached
             };
 
+            // NOTE: authorization check
+            // only the original requester can continue if it's not collaborative
             if !is_collaborative && !restrict_interaction_access(ctx, &interaction).await? {
                 continue;
             }
 
-            let serenity::ComponentInteractionDataKind::StringSelect { values } =
-                &interaction.data.kind
-            else {
-                continue;
+            let answer_id = match collect_multiple_choice_answer(&interaction) {
+                Ok(Some(answer_id)) => answer_id,
+                Ok(None) => continue, // no answer
+                Err(error) => {
+                    tracing::error!("Failed to process user's answer choice: {error}");
+
+                    let submission_failed_embed = serenity::CreateEmbed::new()
+                        .title("Answer Submission Failed")
+                        .description(
+                            "There was a problem processing your answer choice. Please consider reporting this issue.",
+                        )
+                        .timestamp(serenity::Timestamp::now())
+                        .color(serenity::colours::branding::RED);
+
+                    interaction
+                        .create_response(
+                            ctx,
+                            serenity::CreateInteractionResponse::Message(
+                                serenity::CreateInteractionResponseMessage::new()
+                                    .embed(submission_failed_embed)
+                                    .ephemeral(true),
+                            ),
+                        )
+                        .await?;
+
+                    continue; // allow another attempt
+                }
             };
 
-            let Some(answer) = values.first() else {
-                continue;
-            };
+            // too late!
+            if tokio::time::Instant::now() >= deadline_instant {
+                interaction.delete_response(ctx).await?;
+                break;
+            }
 
-            let mut submission_failed_embed = serenity::CreateEmbed::new()
-                .title("Answer Submission Failed")
-                .timestamp(serenity::Timestamp::now())
-                .color(serenity::colours::branding::RED);
+            let time_spent = seconds_to_hms_string(start_instant.elapsed().as_secs());
 
             // defer in case the request takes long
             interaction
@@ -249,36 +345,7 @@ pub async fn random(
                 )
                 .await?;
 
-            let answer_id = match answer.parse::<u64>() {
-                Ok(answer_id) => answer_id,
-                Err(error) => {
-                    tracing::error!("Failed to process user's answer choice: {error}");
-
-                    submission_failed_embed = submission_failed_embed
-                        .description(
-                            "There was a problem processing your answer choice. Please consider reporting this issue.",
-                        );
-
-                    interaction
-                        .edit_response(
-                            ctx,
-                            serenity::EditInteractionResponse::new().embed(submission_failed_embed),
-                        )
-                        .await?;
-
-                    continue; // allow another attempt
-                }
-            };
-
-            if tokio::time::Instant::now() >= deadline_instant {
-                interaction.delete_response(ctx).await?;
-                break;
-            }
-
-            let elapsed = start_instant.elapsed().as_secs();
-            let time_spent = seconds_to_hms_string(elapsed);
-
-            let response = ctx
+            let result = match ctx
                 .data()
                 .platform_client
                 .submit_problem_answer(
@@ -286,15 +353,17 @@ pub async fn random(
                     problem.id,
                     AnswerPayload::MultipleChoice(answer_id),
                 )
-                .await;
-
-            let result = match response {
+                .await
+            {
                 Ok(result) => result,
                 Err(error) => {
                     tracing::error!("Failed to submit user's answer choice: {error}");
 
-                    submission_failed_embed =
-                        submission_failed_embed.description(error.to_string());
+                    let submission_failed_embed = serenity::CreateEmbed::new()
+                        .title("Answer Submission Failed")
+                        .description(error.to_string())
+                        .timestamp(serenity::Timestamp::now())
+                        .color(serenity::colours::branding::RED);
 
                     interaction
                         .edit_response(
@@ -308,10 +377,10 @@ pub async fn random(
             };
 
             if result.is_correct {
-                interaction.delete_response(ctx).await?; // correct answer doesn't edit the interaction response
+                interaction.delete_response(ctx).await?; // correct answer; dont edit the interaction response
 
-                embed = build_base_problem_embed(&problem, is_collaborative);
-                embed = embed
+                let mut answer_correct_embed = build_base_problem_embed(&problem, is_collaborative);
+                answer_correct_embed = answer_correct_embed
                     .description("Congratulations! You solved the problem correctly!")
                     .field("Time Spent", time_spent, true)
                     .color(serenity::colours::branding::GREEN)
@@ -321,27 +390,24 @@ pub async fn random(
                     .edit(
                         ctx,
                         poise::CreateReply::default()
-                            .embed(embed.clone())
+                            .embed(answer_correct_embed)
                             .attachment(attachment.clone())
                             .components(vec![]),
                     )
                     .await?;
 
                 return Ok(());
-            } else {
-                let embed = serenity::CreateEmbed::new()
-                    .title("Incorrect Answer")
-                    .description("Sorry, your answer was incorrect. Feel free to try again!")
-                    .timestamp(serenity::Timestamp::now())
-                    .color(serenity::colours::branding::RED);
-
-                interaction
-                    .edit_response(ctx, serenity::EditInteractionResponse::new().embed(embed))
-                    .await?;
             }
+
+            // answer was wrong
+            interaction
+                .edit_response(
+                    ctx,
+                    serenity::EditInteractionResponse::new().embed(build_incorrect_answer_embed()),
+                )
+                .await?;
         }
     } else {
-        // wait for user to press the button
         while let Some(time_left) =
             deadline_instant.checked_duration_since(tokio::time::Instant::now())
         {
@@ -356,52 +422,38 @@ pub async fn random(
                 break; // deadline reached
             };
 
+            // NOTE: authorization check
+            // only the original requester can continue if it's not collaborative
             if !is_collaborative && !restrict_interaction_access(ctx, &interaction).await? {
                 continue;
             }
 
-            let modal_custom_id = interaction.id.to_string();
-            let user_id = interaction.user.id;
-
-            interaction
-                .create_response(
-                    ctx,
-                    <SubmitExpressionAnswerModal as poise::Modal>::create(
-                        None,
-                        modal_custom_id.clone(),
-                    ),
-                )
-                .await?;
-
-            let Some(modal_interaction) =
-                serenity::ModalInteractionCollector::new(ctx.serenity_context())
-                    .filter(move |modal| {
-                        modal.data.custom_id == modal_custom_id && modal.user.id == user_id
-                    })
-                    .timeout(time_left)
-                    .await
+            let Some((answer_data, modal_interaction)) =
+                collect_expression_answer(ctx.serenity_context(), &interaction, deadline_instant)
+                    .await?
             else {
-                break;
+                break; // modal timed out
             };
 
+            // too late!
             if tokio::time::Instant::now() >= deadline_instant {
+                let time_expired_embed = serenity::CreateEmbed::new()
+                    .title("Time Limit Reached")
+                    .description("Sorry, the time limit for this problem has already expired.")
+                    .timestamp(serenity::Timestamp::now())
+                    .color(serenity::colours::branding::RED);
+
                 modal_interaction
-                    .create_response(
+                    .edit_response(
                         ctx,
-                        serenity::CreateInteractionResponse::Message(
-                            serenity::CreateInteractionResponseMessage::new()
-                                .content("The time limit for this problem has expired.")
-                                .ephemeral(true),
-                        ),
+                        serenity::EditInteractionResponse::new().embed(time_expired_embed),
                     )
                     .await?;
+
                 break;
             }
 
-            let mut submission_failed_embed = serenity::CreateEmbed::new()
-                .title("Answer Submission Failed")
-                .timestamp(serenity::Timestamp::now())
-                .color(serenity::colours::branding::RED);
+            let time_spent = seconds_to_hms_string(start_instant.elapsed().as_secs());
 
             // defer in case the request takes long
             modal_interaction
@@ -413,32 +465,25 @@ pub async fn random(
                 )
                 .await?;
 
-            // parse the submitted expression
-            let data = <SubmitExpressionAnswerModal as poise::Modal>::parse(
-                modal_interaction.data.clone(),
-            )
-            .map_err(serenity::Error::Other)?;
-
-            let elapsed = start_instant.elapsed().as_secs();
-            let time_spent = seconds_to_hms_string(elapsed);
-
-            let response = ctx
+            let result = match ctx
                 .data()
                 .platform_client
                 .submit_problem_answer(
                     &modal_interaction.user,
                     problem.id,
-                    AnswerPayload::Expression(data.expression),
+                    AnswerPayload::Expression(answer_data.expression),
                 )
-                .await;
-
-            let result = match response {
+                .await
+            {
                 Ok(result) => result,
                 Err(error) => {
                     tracing::error!("Failed to submit user's expression: {error}");
 
-                    submission_failed_embed =
-                        submission_failed_embed.description(error.to_string());
+                    let submission_failed_embed = serenity::CreateEmbed::new()
+                        .title("Answer Submission Failed")
+                        .description(error.to_string())
+                        .timestamp(serenity::Timestamp::now())
+                        .color(serenity::colours::branding::RED);
 
                     modal_interaction
                         .edit_response(
@@ -452,10 +497,10 @@ pub async fn random(
             };
 
             if result.is_correct {
-                modal_interaction.delete_response(ctx).await?;
+                modal_interaction.delete_response(ctx).await?; // correct answer; dont edit the interaction response
 
-                embed = build_base_problem_embed(&problem, is_collaborative);
-                embed = embed
+                let mut answer_correct_embed = build_base_problem_embed(&problem, is_collaborative);
+                answer_correct_embed = answer_correct_embed
                     .description("Congratulations! You solved the problem correctly!")
                     .field("Time Spent", time_spent, true)
                     .color(serenity::colours::branding::GREEN)
@@ -465,24 +510,22 @@ pub async fn random(
                     .edit(
                         ctx,
                         poise::CreateReply::default()
-                            .embed(embed.clone())
+                            .embed(answer_correct_embed)
                             .attachment(attachment.clone())
                             .components(vec![]),
                     )
                     .await?;
 
                 return Ok(());
-            } else {
-                let embed = serenity::CreateEmbed::new()
-                    .title("Incorrect Answer")
-                    .description("Sorry, your answer was incorrect. Feel free to try again!")
-                    .timestamp(serenity::Timestamp::now())
-                    .color(serenity::colours::branding::RED);
-
-                modal_interaction
-                    .edit_response(ctx, serenity::EditInteractionResponse::new().embed(embed))
-                    .await?;
             }
+
+            // answer was wrong
+            modal_interaction
+                .edit_response(
+                    ctx,
+                    serenity::EditInteractionResponse::new().embed(build_incorrect_answer_embed()),
+                )
+                .await?;
         }
     }
 
