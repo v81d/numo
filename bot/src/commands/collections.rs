@@ -49,9 +49,19 @@ fn get_collections_root_view(
                 collection.id.to_string(),
             )
             .description(format!(
-                "{} problem(s), {} subcollection(s)",
+                "{} {}, {} {}",
                 get_total_collection_problems(collection),
+                if get_total_collection_problems(collection) == 1 {
+                    "problem"
+                } else {
+                    "problems"
+                },
                 collection.children.len(),
+                if collection.children.len() == 1 {
+                    "subcollection"
+                } else {
+                    "subcollections"
+                }
             ))
         })
         .collect();
@@ -109,9 +119,19 @@ fn get_collections_parent_view(
                 collection.id.to_string(),
             )
             .description(format!(
-                "{} problem(s), {} subcollection(s)",
+                "{} {}, {} {}",
                 get_total_collection_problems(collection),
+                if get_total_collection_problems(collection) == 1 {
+                    "problem"
+                } else {
+                    "problems"
+                },
                 collection.children.len(),
+                if collection.children.len() == 1 {
+                    "subcollection"
+                } else {
+                    "subcollections"
+                }
             ))
         })
         .collect();
@@ -175,16 +195,23 @@ fn get_collection_child_pages(collection: &CollectionResponse) -> Vec<String> {
             )];
         } else {
             return vec![format!(
-                "This collection has **{} distinct problem(s)** but no subcollections.",
-                problems
+                "This collection has **{} distinct {}** but no subcollections.",
+                problems,
+                if problems == 1 { "problem" } else { "problems" }
             )];
         }
     }
 
     let metadata = format!(
-        "This collection has **{} distinct problem(s)** across itself and **{} subcollection(s)**.",
+        "This collection has **{} distinct {}** across itself and **{} {}**.",
         problems,
-        collection.children.len()
+        if problems == 1 { "problem" } else { "problems" },
+        collection.children.len(),
+        if collection.children.len() == 1 {
+            "subcollection"
+        } else {
+            "subcollections"
+        }
     );
 
     let mut pages = Vec::new();
@@ -193,15 +220,21 @@ fn get_collection_child_pages(collection: &CollectionResponse) -> Vec<String> {
     for child in &collection.children {
         let name = truncate(&child.name, 120);
         let entry = format!(
-            concat!(
-                "\n\n",
-                "- **{}** (`#{}`)\n",
-                "  - {} problem(s), {} subcollection(s)",
-            ),
+            concat!("\n\n", "- **{}** (`#{}`)\n", "  - {} {}, {} {}",),
             name,
             child.id,
             get_total_collection_problems(child),
+            if get_total_collection_problems(child) == 1 {
+                "problem"
+            } else {
+                "problems"
+            },
             child.children.len(),
+            if child.children.len() == 1 {
+                "subcollection"
+            } else {
+                "subcollections"
+            }
         );
 
         // if adding the new entry exceeds the embed description char limit, push the current page
