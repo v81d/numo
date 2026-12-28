@@ -558,6 +558,7 @@ pub async fn random(
                 .components(components.clone()),
         )
         .await?;
+    let problem_message_id = problem_message.message().await?.id;
 
     // determine which kind of answer is expected
     let is_multiple_choice = problem.options.is_some();
@@ -570,12 +571,13 @@ pub async fn random(
             let interaction_future =
                 serenity::ComponentInteractionCollector::new(ctx.serenity_context())
                     .filter(move |interaction| {
-                        if is_multiple_choice {
-                            interaction.data.custom_id
-                                == SUBMIT_MULTIPLE_CHOICE_ANSWER_INTERACTION_ID
-                        } else {
-                            interaction.data.custom_id == SUBMIT_ANSWER_INTERACTION_ID
-                        }
+                        interaction.message.id == problem_message_id
+                            && if is_multiple_choice {
+                                interaction.data.custom_id
+                                    == SUBMIT_MULTIPLE_CHOICE_ANSWER_INTERACTION_ID
+                            } else {
+                                interaction.data.custom_id == SUBMIT_ANSWER_INTERACTION_ID
+                            }
                     })
                     .timeout(time_left);
 
