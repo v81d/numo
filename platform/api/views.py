@@ -4,7 +4,7 @@ from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from accounts.models import DiscordUser
+from accounts.models import DiscordGuild, DiscordUser
 from puzzles.answers import check_problem_answer
 from puzzles.models import Collection, Problem
 
@@ -39,6 +39,20 @@ def get_descendant_collection_ids(collection):
     return descendants
 
 
+class DiscordGuildSyncView(APIView):
+    permission_classes = [IsBot]
+    throttle_scope = "api"
+
+    def post(self, request):
+        discord_guild_id = request.body["guild_id"]
+
+        guild, created = DiscordGuild.objects.update_or_create(
+            discord_guild_id=discord_guild_id,
+        )
+
+        return Response()
+
+
 class DiscordUserSyncView(APIView):
     permission_classes = [IsBot]
     throttle_scope = "api"
@@ -50,13 +64,7 @@ class DiscordUserSyncView(APIView):
             discord_user_id=discord_user_id,
         )
 
-        return Response(
-            {
-                "id": user.id,  # pyright: ignore[reportAttributeAccessIssue]
-                "discord_user_id": user.discord_user_id,
-                "created": created,
-            }
-        )
+        return Response()
 
 
 class CollectionViewSet(viewsets.ReadOnlyModelViewSet):
