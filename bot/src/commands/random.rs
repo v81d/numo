@@ -1,7 +1,9 @@
 use crate::{
     api::{AnswerSubmissionResponse, PlatformClient, ProblemResponse, payloads::AnswerPayload},
     bot::{Context, Error},
-    utils::{interactions::restrict_interaction_access, time::seconds_to_hms_string},
+    utils::{
+        interactions::restrict_interaction_access, string::inflect, time::seconds_to_hms_string,
+    },
 };
 use poise::serenity_prelude as serenity;
 use std::{
@@ -399,11 +401,7 @@ fn build_correct_answer_embed(attempts_made: u64) -> serenity::CreateEmbed {
         .title("Problem Solved")
         .description(format!(
             "Congratulations! You solved the problem correctly in **{attempts_made} {}**.",
-            if attempts_made == 1 {
-                "attempt"
-            } else {
-                "attempts"
-            }
+            inflect(attempts_made, "attempt", "attempts")
         ))
         .timestamp(serenity::Timestamp::now())
         .color(serenity::colours::branding::GREEN)

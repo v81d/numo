@@ -5,7 +5,10 @@ use poise::serenity_prelude as serenity;
 use crate::{
     api::CollectionResponse,
     bot::{Context, Error},
-    utils::{interactions::restrict_interaction_access, string::truncate},
+    utils::{
+        interactions::restrict_interaction_access,
+        string::{inflect, truncate},
+    },
 };
 
 const MAX_SELECT_MENU_ITEMS: usize = 25; // 25 rows per dropdown on Discord
@@ -51,17 +54,13 @@ fn get_collections_root_view(
             .description(format!(
                 "{} {}, {} {}",
                 get_total_collection_problems(collection),
-                if get_total_collection_problems(collection) == 1 {
-                    "problem"
-                } else {
+                inflect(
+                    get_total_collection_problems(collection),
+                    "problem",
                     "problems"
-                },
+                ),
                 collection.children.len(),
-                if collection.children.len() == 1 {
-                    "subcollection"
-                } else {
-                    "subcollections"
-                }
+                inflect(collection.children.len(), "subcollection", "subcollections"),
             ))
         })
         .collect();
@@ -121,17 +120,13 @@ fn get_collections_parent_view(
             .description(format!(
                 "{} {}, {} {}",
                 get_total_collection_problems(collection),
-                if get_total_collection_problems(collection) == 1 {
-                    "problem"
-                } else {
+                inflect(
+                    get_total_collection_problems(collection),
+                    "problem",
                     "problems"
-                },
+                ),
                 collection.children.len(),
-                if collection.children.len() == 1 {
-                    "subcollection"
-                } else {
-                    "subcollections"
-                }
+                inflect(collection.children.len(), "subcollection", "subcollections"),
             ))
         })
         .collect();
@@ -197,7 +192,7 @@ fn get_collection_child_pages(collection: &CollectionResponse) -> Vec<String> {
             return vec![format!(
                 "This collection has **{} distinct {}** but no subcollections.",
                 problems,
-                if problems == 1 { "problem" } else { "problems" }
+                inflect(problems, "problem", "problems")
             )];
         }
     }
@@ -205,13 +200,9 @@ fn get_collection_child_pages(collection: &CollectionResponse) -> Vec<String> {
     let metadata = format!(
         "This collection has **{} distinct {}** across itself and **{} {}**.",
         problems,
-        if problems == 1 { "problem" } else { "problems" },
+        inflect(problems, "problem", "problems"),
         collection.children.len(),
-        if collection.children.len() == 1 {
-            "subcollection"
-        } else {
-            "subcollections"
-        }
+        inflect(collection.children.len(), "subcollection", "subcollections")
     );
 
     let mut pages = Vec::new();
@@ -224,17 +215,13 @@ fn get_collection_child_pages(collection: &CollectionResponse) -> Vec<String> {
             name,
             child.id,
             get_total_collection_problems(child),
-            if get_total_collection_problems(child) == 1 {
-                "problem"
-            } else {
-                "problems"
-            },
+            inflect(get_total_collection_problems(child), "problem", "problems"),
             child.children.len(),
-            if child.children.len() == 1 {
-                "subcollection"
-            } else {
+            inflect(
+                get_total_collection_problems(child),
+                "subcollection",
                 "subcollections"
-            }
+            ),
         );
 
         // if adding the new entry exceeds the embed description char limit, push the current page
