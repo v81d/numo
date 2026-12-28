@@ -44,7 +44,7 @@ class DiscordGuildSyncView(APIView):
     throttle_scope = "api"
 
     def post(self, request):
-        discord_guild_id = request.body["guild_id"]
+        discord_guild_id = request.data["guild_id"]
 
         guild, created = DiscordGuild.objects.update_or_create(
             discord_guild_id=discord_guild_id,
