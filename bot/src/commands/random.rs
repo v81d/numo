@@ -595,7 +595,6 @@ pub async fn random(
             // the deadline has passed
             // wait for all active checks to finish
             let task = tasks.join_next().await;
-
             ProblemEvent::Task(task.map(|joined| match joined {
                 Ok(result) => result,
                 Err(error) => Err(Box::new(error) as Error),
@@ -618,6 +617,31 @@ pub async fn random(
 
                 // too late!
                 if tokio::time::Instant::now() >= deadline_instant {
+                    continue;
+                }
+
+                // don't let one user submit again after already getting it correct
+                if participants
+                    .get(&interaction.user.id)
+                    .is_some_and(|participant| participant.solved)
+                {
+                    let submission_failed_embed = serenity::CreateEmbed::new()
+                        .title("Answer Submission Failed")
+                        .description("You've already solved this problem. No need to submit again!")
+                        .timestamp(serenity::Timestamp::now())
+                        .color(serenity::colours::branding::RED);
+
+                    interaction
+                        .create_response(
+                            ctx,
+                            serenity::CreateInteractionResponse::Message(
+                                serenity::CreateInteractionResponseMessage::new()
+                                    .embed(submission_failed_embed)
+                                    .ephemeral(true),
+                            ),
+                        )
+                        .await?;
+
                     continue;
                 }
 
@@ -654,10 +678,10 @@ pub async fn random(
                     let user_id = interaction.user.id;
 
                     {
-                        let mut is_being_checked = users_being_checked.lock().await;
+                        let mut users_being_checked = users_being_checked.lock().await;
 
                         // false if the user is in the set already
-                        if !is_being_checked.insert(user_id) {
+                        if !users_being_checked.insert(user_id) {
                             let submission_failed_embed = serenity::CreateEmbed::new()
                                 .title("Answer Submission Failed")
                                 .description("Your previous answer is still being checked.")
