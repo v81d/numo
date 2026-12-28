@@ -44,7 +44,7 @@ class DiscordUserSyncView(APIView):
     throttle_scope = "api"
 
     def post(self, request):
-        discord_user_id = request.data["discord_user_id"]
+        discord_user_id = request.headers["X-Discord-User-ID"]
 
         user, created = DiscordUser.objects.update_or_create(
             discord_user_id=discord_user_id,

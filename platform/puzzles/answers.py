@@ -68,7 +68,7 @@ def check_problem_answer(problem, data) -> bool:
                 )
                 return compare_expressions(expression, expected_expressions)
             case Problem.AnswerType.MULTIPLE_CHOICE:
-                option_id = data["option_id"]
+                option_id = data["value"]
 
                 if not isinstance(option_id, int):
                     raise ValueError

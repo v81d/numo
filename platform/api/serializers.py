@@ -45,11 +45,11 @@ class ProblemSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "title",
-            "statement",
-            "default_time_limit",
-            "skills",
             "source",
+            "statement",
             "collections",
+            "skills",
+            "default_time_limit",
             "options",
         ]
 
