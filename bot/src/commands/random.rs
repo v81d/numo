@@ -4,10 +4,21 @@ use crate::{
     utils::{interactions::restrict_interaction_access, time::seconds_to_hms_string},
 };
 use poise::serenity_prelude as serenity;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::{
+    collections::HashMap,
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
 
 const SUBMIT_ANSWER_INTERACTION_ID: &str = "submit_answer";
 const SUBMIT_MULTIPLE_CHOICE_ANSWER_INTERACTION_ID: &str = "submit_multiple_choice_answer";
+
+/// A participant of a problem (usually collaborative).
+struct ProblemParticipant {
+    /// The number of attempts made by the participant.
+    attempts_made: u64,
+    /// Whether or not the participant has solved the problem.
+    solved: bool,
+}
 
 /// The answer submission modal for expression answers.
 #[derive(Debug, poise::Modal)]
@@ -106,7 +117,7 @@ fn build_base_problem_embed(
                 .map(|collection| collection.name.as_str())
                 .collect::<Vec<_>>()
                 .join(", "),
-            true,
+            false,
         )
     }
 
@@ -119,7 +130,7 @@ fn build_base_problem_embed(
                 .map(|skill| skill.name.as_str())
                 .collect::<Vec<_>>()
                 .join(", "),
-            true,
+            false,
         );
     }
 
@@ -155,8 +166,6 @@ pub async fn random(
 ) -> Result<(), Error> {
     ctx.defer().await?;
 
-    let is_collaborative = is_collaborative.unwrap_or_default();
-
     let problem: ProblemResponse = match ctx
         .data()
         .platform_client
@@ -183,7 +192,7 @@ pub async fn random(
     };
 
     // attach problem image
-    let image = match async {
+    let problem_image = match async {
         reqwest::get(&problem.statement)
             .await?
             .error_for_status()?
@@ -192,7 +201,7 @@ pub async fn random(
     }
     .await
     {
-        Ok(image) => image,
+        Ok(problem_image) => problem_image,
         Err(error) => {
             tracing::error!("Failed to fetch problem image: {error}");
 
@@ -211,14 +220,16 @@ pub async fn random(
         }
     };
 
-    let attachment = serenity::CreateAttachment::bytes(image, "problem.png");
+    let statement_attachment = serenity::CreateAttachment::bytes(problem_image, "problem.png");
+
+    // problem state
+    let is_collaborative = is_collaborative.unwrap_or_default();
+    let participants = HashMap::<serenity::UserId, ProblemParticipant>::new();
 
     let start_instant = tokio::time::Instant::now();
+    let deadline_instant = start_instant + Duration::from_secs(problem.default_time_limit);
     let deadline_timestamp =
         SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs() + problem.default_time_limit;
-
-    // enforces the limit
-    let deadline_instant = start_instant + Duration::from_secs(problem.default_time_limit);
 
     // use base embed
     // then add the stuff that should be displayed on a new problem
@@ -236,6 +247,12 @@ pub async fn random(
             serenity::colours::branding::YELLOW
         })
         .image("attachment://problem.png");
+
+    if is_collaborative {
+        // always start at 0
+        embed = embed.field("Participants", "0", true);
+        embed = embed.field("Solvers", "0", true);
+    }
 
     // dropdown if options exist (multiple-choice questions)
     // otherwise use a submit button
@@ -272,7 +289,7 @@ pub async fn random(
         .send(
             poise::CreateReply::default()
                 .embed(embed.clone())
-                .attachment(attachment.clone())
+                .attachment(statement_attachment.clone())
                 .components(components),
         )
         .await?;
@@ -391,7 +408,7 @@ pub async fn random(
                         ctx,
                         poise::CreateReply::default()
                             .embed(answer_correct_embed)
-                            .attachment(attachment.clone())
+                            .attachment(statement_attachment.clone())
                             .components(vec![]),
                     )
                     .await?;
@@ -511,7 +528,7 @@ pub async fn random(
                         ctx,
                         poise::CreateReply::default()
                             .embed(answer_correct_embed)
-                            .attachment(attachment.clone())
+                            .attachment(statement_attachment.clone())
                             .components(vec![]),
                     )
                     .await?;
@@ -538,7 +555,7 @@ pub async fn random(
             ctx,
             poise::CreateReply::default()
                 .embed(embed)
-                .attachment(attachment)
+                .attachment(statement_attachment)
                 .components(vec![]),
         )
         .await?;
