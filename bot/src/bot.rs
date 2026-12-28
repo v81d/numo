@@ -27,9 +27,9 @@ async fn sync_discord_user(ctx: Context<'_>) -> Result<bool, Error> {
         );
 
         let embed = serenity::CreateEmbed::new()
-            .title("Failed to Synchronize Account")
+            .title("Account Synchronization Failed")
             .description(
-                "Something went wrong while synchronizing your account. Please try again later or reach out for help.",
+                "Something went wrong while synchronizing your account. Perhaps you're sending requests too quickly? Please try again later or consider reporting the issue.",
             )
             .timestamp(serenity::Timestamp::now())
             .color(serenity::colours::branding::RED);

@@ -276,12 +276,20 @@ pub async fn collections(
     ctx.defer().await?;
 
     let parent_collection: Option<CollectionResponse> = if let Some(id) = id {
-        match ctx.data().platform_client.get_collection(id).await {
+        match ctx
+            .data()
+            .platform_client
+            .get_collection(ctx.author(), id)
+            .await
+        {
             Ok(collection) => Some(collection),
-            Err(_) => {
+            Err(error) => {
                 let embed = serenity::CreateEmbed::new()
                     .title("Error Loading Collection")
-                    .description(format!("Failed to load the collection with ID `#{}`.", id))
+                    .description(format!(
+                        "Failed to load the collection with ID `#{}`.\n\n{}",
+                        id, error
+                    ))
                     .timestamp(serenity::Timestamp::now())
                     .color(serenity::colours::branding::RED);
 
@@ -298,7 +306,10 @@ pub async fn collections(
     let collections = if let Some(parent_collection) = &parent_collection {
         parent_collection.children.clone()
     } else {
-        ctx.data().platform_client.get_collections().await?
+        ctx.data()
+            .platform_client
+            .get_collections(ctx.author())
+            .await?
     };
 
     if collections.is_empty() && parent_collection.is_none() {
