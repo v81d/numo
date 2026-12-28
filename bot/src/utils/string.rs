@@ -8,3 +8,16 @@ pub fn truncate(text: &str, max_chars: usize) -> String {
         truncated
     }
 }
+
+/// Return the correct word inflection based on a count.
+pub fn inflect<'a, T: PartialEq + From<u8>>(
+    count: T,
+    singular: &'a str,
+    plural: &'a str,
+) -> &'a str {
+    if count == T::from(1) {
+        singular
+    } else {
+        plural
+    }
+}
