@@ -865,6 +865,10 @@ pub async fn random(
         final_embed = final_embed
             .field("Participants", participants.len().to_string(), true)
             .field("Solvers", solver_count.to_string(), true);
+
+        if solver_count >= 1 {
+            final_embed = final_embed.color(serenity::colours::branding::GREEN);
+        }
     }
 
     problem_message
