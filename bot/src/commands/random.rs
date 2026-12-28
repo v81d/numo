@@ -54,7 +54,7 @@ enum SubmissionTaskResult {
 /// An event received by the main problem loop.
 enum ProblemEvent {
     /// A new component interaction.
-    Interaction(Option<serenity::ComponentInteraction>),
+    Interaction(Option<Box<serenity::ComponentInteraction>>),
     /// A completed submission task.
     Task(Option<Result<Option<SubmissionTaskResult>, Error>>),
 }
@@ -583,7 +583,7 @@ pub async fn random(
 
             tokio::select! {
                 interaction = interaction_future => {
-                    ProblemEvent::Interaction(interaction)
+                    ProblemEvent::Interaction(interaction.map(Box::new))
                 }
 
                 task = tasks.join_next(), if !tasks.is_empty() => {
@@ -734,7 +734,7 @@ pub async fn random(
                             .await;
 
                         Ok(Some(SubmissionTaskResult::MultipleChoice {
-                            interaction,
+                            interaction: *interaction,
                             result,
                         }))
                     });
@@ -748,7 +748,7 @@ pub async fn random(
                     tasks.spawn(async move {
                         submit_expression(
                             serenity_ctx,
-                            interaction,
+                            *interaction,
                             deadline_instant,
                             platform_client,
                             users_being_checked,
