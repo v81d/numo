@@ -58,7 +58,7 @@ impl PlatformClient {
         // "discord_user_id"
         let response = self
             .client
-            .post(format!("{}/discord-users/sync/", self.api_base_url))
+            .post(format!("{}/discord/users/sync/", self.api_base_url))
             .bearer_auth(&self.api_token)
             .header(DISCORD_USER_ID_HEADER, user.id.get().to_string())
             .send()
