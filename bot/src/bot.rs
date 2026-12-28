@@ -14,6 +14,42 @@ pub struct Data {
 pub type Error = Box<dyn std::error::Error + Send + Sync>;
 pub type Context<'a> = poise::Context<'a, Data, Error>;
 
+async fn sync_discord_guild(ctx: Context<'_>) -> Result<bool, Error> {
+    let Some(guild_id) = ctx.guild_id() else {
+        // used outside of a guild (e.g., a DM)
+        return Ok(true);
+    };
+
+    // only sync guilds that exist in the bot's cache
+    if ctx.guild().is_none() {
+        return Ok(true);
+    }
+
+    if let Err(error) = ctx
+        .data()
+        .platform_client
+        .sync_discord_guild(ctx.author(), &guild_id)
+        .await
+    {
+        tracing::error!("Failed to synchronize Discord guild (ID: {guild_id}): {error}");
+
+        let embed = serenity::CreateEmbed::new()
+            .title("Server Synchronization Failed")
+            .description(
+                "Something went wrong while synchronizing this server. Please try again later or consider reporting the issue.",
+            )
+            .timestamp(serenity::Timestamp::now())
+            .color(serenity::colours::branding::RED);
+
+        ctx.send(poise::CreateReply::default().embed(embed).ephemeral(true))
+            .await?;
+
+        return Ok(false);
+    }
+
+    Ok(true)
+}
+
 async fn sync_discord_user(ctx: Context<'_>) -> Result<bool, Error> {
     if let Err(error) = ctx
         .data()
@@ -22,8 +58,8 @@ async fn sync_discord_user(ctx: Context<'_>) -> Result<bool, Error> {
         .await
     {
         tracing::error!(
-            "Failed to synchronize Discord user (ID: {}): {error}",
-            ctx.author().id
+            "Failed to synchronize Discord user (ID: {:?}): {error}",
+            ctx.author()
         );
 
         let embed = serenity::CreateEmbed::new()
@@ -50,7 +86,15 @@ pub async fn start(config: Config) -> Result<(), Error> {
     let framework = poise::Framework::builder()
         .options(poise::FrameworkOptions {
             commands: commands::all(),
-            command_check: Some(|ctx| Box::pin(sync_discord_user(ctx))),
+            command_check: Some(|ctx| {
+                Box::pin(async move {
+                    if !sync_discord_user(ctx).await? {
+                        return Ok(false);
+                    }
+
+                    sync_discord_guild(ctx).await
+                })
+            }),
             ..Default::default()
         }) // use specified commands but keep defaults for everything else
         .setup(move |ctx, _ready, framework| {

@@ -52,6 +52,26 @@ impl PlatformClient {
         Err(std::io::Error::other(message).into())
     }
 
+    /// Synchronize a Discord guild with the platform.
+    pub async fn sync_discord_guild(
+        &self,
+        user: &serenity::User,
+        guild_id: &serenity::GuildId,
+    ) -> Result<(), Error> {
+        let response = self
+            .client
+            .post(format!("{}/discord/guilds/sync/", self.api_base_url))
+            .bearer_auth(&self.api_token)
+            .header(DISCORD_USER_ID_HEADER, user.id.get().to_string())
+            .json(&json!({"guild_id": guild_id.get()}))
+            .send()
+            .await?;
+
+        Self::handle_response(response).await?;
+
+        Ok(())
+    }
+
     /// Synchronize a Discord user with the platform.
     pub async fn sync_discord_user(&self, user: &serenity::User) -> Result<(), Error> {
         // we don't need to specify the X-Discord-User-ID header because the body already includes
