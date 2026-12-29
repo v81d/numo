@@ -335,6 +335,8 @@ async fn handle_submission_task_result(
                         }),
                     )
                     .await?;
+            } else {
+                interaction.delete_response(ctx).await?;
             }
 
             Ok(Some(SubmissionResult {
