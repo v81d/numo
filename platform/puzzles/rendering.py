@@ -1,3 +1,4 @@
+import shutil
 import tempfile
 from pathlib import Path
 from uuid import uuid4
@@ -11,12 +12,48 @@ from .models import Problem
 PROBLEM_TEMPLATE_PATH = Path(__file__).parent / "templates" / "problem.typ"
 
 
-def render_typst(content: str, heading: str | None = None) -> bytes:
+def render_typst(
+    content: str,
+    heading: str | None = None,
+    diagrams=(),
+) -> bytes:
     with tempfile.TemporaryDirectory() as temp_dir:
-        output_path = Path(temp_dir) / "render.png"
+        temp_path = Path(temp_dir)
+        input_path = temp_path / "problem.typ"
+        output_path = temp_path / "render.png"
+        diagrams_path = temp_path / "diagrams"
+
+        # copy the template into the temp dir
+        shutil.copy2(PROBLEM_TEMPLATE_PATH, input_path)
+
+        # copy diagrams and replace their placeholders
+        if diagrams:
+            diagrams_path.mkdir()
+
+            for diagram in diagrams:
+                suffix = Path(diagram.image.name).suffix
+                filename = f"{uuid4().hex}{suffix}"
+                image_path = diagrams_path / filename
+
+                with diagram.image.open("rb") as source:
+                    with image_path.open("wb") as destination:
+                        shutil.copyfileobj(source, destination)
+
+                placeholder = f"{{{{diagram:{diagram.label}}}}}"
+                image_expression = (
+                    f'#align(center)[#figure(image("diagrams/{filename}", width: 80%), '
+                    f"caption: [{diagram.caption}])]"
+                    if diagram.caption
+                    else f'#align(center)[#image("diagrams/{filename}", width: 80%)]'
+                )
+
+                content = content.replace(
+                    placeholder,
+                    image_expression,
+                )
 
         typst.compile(
-            input=str(PROBLEM_TEMPLATE_PATH),
+            input=str(input_path),
             output=str(output_path),
             format="png",
             ppi=144,
@@ -30,12 +67,16 @@ def render_typst(content: str, heading: str | None = None) -> bytes:
 
 
 def render_problem_images(problem: Problem):
+    diagrams = list(problem.diagrams.all())
+
     statement_image = render_typst(
         content=problem.statement,
+        diagrams=diagrams,
     )
     solution_image = render_typst(
         heading="Solution",
         content=problem.solution,
+        diagrams=diagrams,
     )
 
     # save old ones so we can delete them later

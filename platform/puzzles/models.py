@@ -1,5 +1,14 @@
+from pathlib import Path
+from uuid import uuid4
+
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils.safestring import mark_safe
+
+
+def problem_diagram_upload_to(instance, filename):
+    extension = Path(filename).suffix.lower()
+    return f"problems/diagrams/problem-{instance.problem.pk}-{uuid4().hex}{extension}"
 
 
 class Skill(models.Model):
@@ -53,10 +62,24 @@ class Problem(models.Model):
         help_text="Enter the problem source or author, if applicable.",
     )
     statement = models.TextField(
-        help_text="Enter the Typst source for the problem statement.",
+        help_text=mark_safe(
+            "Enter the Typst source for the problem statement.<br><br>"
+            "You can use Typst syntax for mathematical expressions, formatting, and other content.<br><br>"
+            "To insert an uploaded diagram, use its label:<br>"
+            "<code>{{diagram:label}}</code><br><br>"
+            'For example, if a diagram has the label "triangle", write:<br>'
+            "<code>{{diagram:triangle}}</code>"
+        ),
     )
     solution = models.TextField(
-        help_text="Enter the Typst source for the problem solution.",
+        help_text=mark_safe(
+            "Enter the Typst source for the problem solution.<br><br>"
+            "You can use Typst syntax for mathematical expressions, formatting, and other content.<br><br>"
+            "To insert an uploaded diagram, use its label:<br>"
+            "<code>{{diagram:label}}</code><br><br>"
+            'For example, if a diagram has the label "triangle", write:<br>'
+            "<code>{{diagram:triangle}}</code>"
+        ),
     )
     collections = models.ManyToManyField(
         Collection,
@@ -144,6 +167,39 @@ class Problem(models.Model):
 
     def __str__(self):
         return self.title or (f"Problem {self.pk}" if self.pk else "New Problem")
+
+
+class ProblemDiagram(models.Model):
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["problem", "label"],
+                name="unique_problem_diagram_label",
+            ),
+        ]
+
+    problem = models.ForeignKey(
+        Problem,
+        on_delete=models.CASCADE,
+        related_name="diagrams",
+        help_text="Select the problem this image belongs to.",
+    )
+    label = models.CharField(
+        max_length=255,
+        help_text="Enter a label used to reference the image in the problem statement or solution source.",
+    )
+    image = models.ImageField(
+        upload_to=problem_diagram_upload_to,
+        help_text="Upload an image used in the problem statement or solution.",
+    )
+    caption = models.CharField(
+        max_length=255,
+        blank=True,
+        help_text="Enter an optional Typst caption for the diagram.",
+    )
+
+    def __str__(self):
+        return f"Image for {self.problem}"
 
 
 class AcceptedExpressionAnswer(models.Model):

@@ -1,4 +1,5 @@
 from django.contrib import admin, messages
+from django.contrib.admin.options import InlineModelAdmin
 
 from puzzles.rendering import render_problem_images
 
@@ -8,8 +9,14 @@ from .models import (
     Collection,
     MultipleChoiceAnswer,
     Problem,
+    ProblemDiagram,
     Skill,
 )
+
+
+class ProblemDiagramInline(admin.TabularInline):
+    model = ProblemDiagram
+    extra = 1
 
 
 class AcceptedExpressionAnswerInline(admin.TabularInline):
@@ -21,6 +28,21 @@ class MultipleChoiceAnswerInline(admin.StackedInline):
     model = MultipleChoiceAnswer
     extra = 1
     max_num = 1
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "correct_option":
+            problem_id = (
+                request.resolver_match.kwargs.get("object_id")
+                if request.resolver_match
+                else None
+            )
+
+            if problem_id:
+                kwargs["queryset"] = AnswerOption.objects.filter(problem_id=problem_id)
+            else:
+                kwargs["queryset"] = AnswerOption.objects.none()
+
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
 
 class AnswerOptionInline(admin.TabularInline):
@@ -73,14 +95,19 @@ class ProblemAdmin(admin.ModelAdmin):
     def display_collections(self, obj):
         return ", ".join(collection.name for collection in obj.collections.all())
 
-    def get_inline_instances(self, request, obj=None):
+    def get_inline_instances(self, request, obj=None) -> list[InlineModelAdmin]:
         if obj is None:
-            # no answer inlines when creating a new problem
-            return []
+            return [
+                ProblemDiagramInline(self.model, self.admin_site),
+            ]
 
         inline_mapping = {
-            Problem.AnswerType.EXPRESSION: [AcceptedExpressionAnswerInline],
+            Problem.AnswerType.EXPRESSION: [
+                ProblemDiagramInline,
+                AcceptedExpressionAnswerInline,
+            ],
             Problem.AnswerType.MULTIPLE_CHOICE: [
+                ProblemDiagramInline,
                 MultipleChoiceAnswerInline,
                 AnswerOptionInline,
             ],
@@ -91,19 +118,27 @@ class ProblemAdmin(admin.ModelAdmin):
         return [inline(self.model, self.admin_site) for inline in inline_classes]
 
     def save_model(self, request, obj, form, change):
-        should_render = (
+        self.should_render = (
             not change  # creation
             or any(
                 field in form.changed_data
-                for field in ("title", "statement", "solution")
+                for field in ("statement", "solution", "diagrams")
             )
         )
 
         super().save_model(request, obj, form, change)
 
-        # render Typst sources to images
+    def save_related(self, request, form, formsets, change):
+        should_render = self.should_render or any(
+            formset.model == ProblemDiagram and formset.has_changed()
+            for formset in formsets
+        )
+
+        super().save_related(request, form, formsets, change)
+
         if should_render:
-            render_problem_images(obj)
+            # render Typst sources to images
+            render_problem_images(form.instance)
 
 
 @admin.register(Collection)
